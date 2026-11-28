@@ -1,0 +1,9 @@
+node_modules/
+dist/
+public/assets/
+playwright-report/
+test-results/
+.DS_Store
+*.log
+.env*
+!.env.example

@@ -1,0 +1,249 @@
+[
+  {
+    "id": "stage-1-conservatory",
+    "index": 1,
+    "name": "Glass Conservatory",
+    "subtitle": "Tempered glass atrium over timber framing and soft topsoil.",
+    "worldWidth": 1408,
+    "worldHeight": 768,
+    "launcherPos": { "x": 165, "y": 524 },
+    "clearThresholdPct": 75,
+    "requireAllCores": false,
+    "ammo": {
+      "ap_shell": 2,
+      "he_mortar": 3,
+      "cluster_bomb": 2,
+      "bunker_buster": 0,
+      "shockwave_pulse": 1,
+      "thermal_laser": 0
+    },
+    "terrainBands": [
+      { "density": 1, "yStart": 560, "yEnd": 620 },
+      { "density": 2, "yStart": 620, "yEnd": 692 },
+      { "density": 3, "yStart": 692, "yEnd": 768 }
+    ],
+    "blocks": [
+      { "material": "wood", "x": 820, "y": 512, "w": 24, "h": 96 },
+      { "material": "glass", "x": 910, "y": 512, "w": 22, "h": 96 },
+      { "material": "glass", "x": 1000, "y": 512, "w": 22, "h": 96 },
+      { "material": "wood", "x": 1090, "y": 512, "w": 24, "h": 96 },
+      { "material": "barrel", "x": 955, "y": 530, "w": 36, "h": 56 },
+      { "material": "wood", "x": 955, "y": 454, "w": 300, "h": 20 },
+      { "material": "glass", "x": 850, "y": 400, "w": 20, "h": 88 },
+      { "material": "glass", "x": 955, "y": 400, "w": 20, "h": 88 },
+      { "material": "glass", "x": 1060, "y": 400, "w": 20, "h": 88 },
+      { "material": "wood", "x": 955, "y": 346, "w": 240, "h": 20 },
+      { "material": "core", "x": 955, "y": 314, "w": 44, "h": 44 }
+    ]
+  },
+  {
+    "id": "stage-2-warehouse",
+    "index": 2,
+    "name": "Brick Fuel Depot",
+    "subtitle": "Masonry bays packed with volatile fuel drums and timber floors.",
+    "worldWidth": 1408,
+    "worldHeight": 768,
+    "launcherPos": { "x": 165, "y": 524 },
+    "clearThresholdPct": 80,
+    "requireAllCores": false,
+    "ammo": {
+      "ap_shell": 2,
+      "he_mortar": 3,
+      "cluster_bomb": 2,
+      "bunker_buster": 1,
+      "shockwave_pulse": 1,
+      "thermal_laser": 0
+    },
+    "terrainBands": [
+      { "density": 1, "yStart": 560, "yEnd": 624 },
+      { "density": 2, "yStart": 624, "yEnd": 692 },
+      { "density": 3, "yStart": 692, "yEnd": 768 }
+    ],
+    "blocks": [
+      { "material": "brick", "x": 780, "y": 510, "w": 28, "h": 100 },
+      { "material": "brick", "x": 900, "y": 510, "w": 28, "h": 100 },
+      { "material": "brick", "x": 1020, "y": 510, "w": 28, "h": 100 },
+      { "material": "brick", "x": 1140, "y": 510, "w": 28, "h": 100 },
+      { "material": "barrel", "x": 840, "y": 530, "w": 36, "h": 56 },
+      { "material": "barrel", "x": 1080, "y": 530, "w": 36, "h": 56 },
+      { "material": "wood", "x": 840, "y": 450, "w": 152, "h": 20 },
+      { "material": "wood", "x": 1080, "y": 450, "w": 152, "h": 20 },
+      { "material": "brick", "x": 800, "y": 396, "w": 24, "h": 88 },
+      { "material": "glass", "x": 880, "y": 396, "w": 22, "h": 88 },
+      { "material": "glass", "x": 1040, "y": 396, "w": 22, "h": 88 },
+      { "material": "brick", "x": 1120, "y": 396, "w": 24, "h": 88 },
+      { "material": "wood", "x": 960, "y": 342, "w": 356, "h": 20 },
+      { "material": "core", "x": 960, "y": 396, "w": 44, "h": 44 }
+    ]
+  },
+  {
+    "id": "stage-3-bridge",
+    "index": 3,
+    "name": "Quarry Bridge & Gatehouse",
+    "subtitle": "Twin concrete piers spanning an excavated clay ravine.",
+    "worldWidth": 1408,
+    "worldHeight": 768,
+    "launcherPos": { "x": 150, "y": 524 },
+    "clearThresholdPct": 80,
+    "requireAllCores": true,
+    "ammo": {
+      "ap_shell": 3,
+      "he_mortar": 2,
+      "cluster_bomb": 2,
+      "bunker_buster": 2,
+      "shockwave_pulse": 2,
+      "thermal_laser": 1
+    },
+    "terrainBands": [
+      { "density": 1, "yStart": 560, "yEnd": 616 },
+      { "density": 2, "yStart": 616, "yEnd": 688 },
+      { "density": 3, "yStart": 688, "yEnd": 768 }
+    ],
+    "terrainCarves": [
+      { "x": 960, "y": 585, "radius": 92 }
+    ],
+    "blocks": [
+      { "material": "concrete", "x": 790, "y": 506, "w": 36, "h": 108 },
+      { "material": "concrete", "x": 1130, "y": 506, "w": 36, "h": 108 },
+      { "material": "concrete", "x": 960, "y": 440, "w": 390, "h": 24 },
+      { "material": "brick", "x": 850, "y": 384, "w": 26, "h": 88 },
+      { "material": "glass", "x": 960, "y": 384, "w": 22, "h": 88 },
+      { "material": "brick", "x": 1070, "y": 384, "w": 26, "h": 88 },
+      { "material": "barrel", "x": 905, "y": 400, "w": 34, "h": 52 },
+      { "material": "wood", "x": 960, "y": 330, "w": 260, "h": 20 },
+      { "material": "core", "x": 960, "y": 298, "w": 44, "h": 44 },
+      { "material": "core", "x": 1015, "y": 406, "w": 42, "h": 42 }
+    ]
+  },
+  {
+    "id": "stage-4-twin-silos",
+    "index": 4,
+    "name": "Twin Silos & Bunker",
+    "subtitle": "Tall masonry towers beside a reinforced concrete bunker.",
+    "worldWidth": 1408,
+    "worldHeight": 768,
+    "launcherPos": { "x": 150, "y": 524 },
+    "clearThresholdPct": 80,
+    "requireAllCores": true,
+    "ammo": {
+      "ap_shell": 3,
+      "he_mortar": 3,
+      "cluster_bomb": 2,
+      "bunker_buster": 2,
+      "shockwave_pulse": 2,
+      "thermal_laser": 1
+    },
+    "terrainBands": [
+      { "density": 1, "yStart": 560, "yEnd": 612 },
+      { "density": 2, "yStart": 612, "yEnd": 684 },
+      { "density": 3, "yStart": 684, "yEnd": 768 }
+    ],
+    "blocks": [
+      { "material": "concrete", "x": 740, "y": 506, "w": 34, "h": 108 },
+      { "material": "concrete", "x": 860, "y": 506, "w": 34, "h": 108 },
+      { "material": "concrete", "x": 800, "y": 440, "w": 168, "h": 24 },
+      { "material": "core", "x": 800, "y": 538, "w": 44, "h": 44 },
+      { "material": "brick", "x": 980, "y": 510, "w": 28, "h": 100 },
+      { "material": "brick", "x": 1100, "y": 510, "w": 28, "h": 100 },
+      { "material": "wood", "x": 1040, "y": 450, "w": 160, "h": 20 },
+      { "material": "brick", "x": 984, "y": 394, "w": 26, "h": 92 },
+      { "material": "brick", "x": 1096, "y": 394, "w": 26, "h": 92 },
+      { "material": "wood", "x": 1040, "y": 338, "w": 152, "h": 20 },
+      { "material": "glass", "x": 996, "y": 284, "w": 20, "h": 88 },
+      { "material": "glass", "x": 1084, "y": 284, "w": 20, "h": 88 },
+      { "material": "wood", "x": 1040, "y": 230, "w": 130, "h": 20 },
+      { "material": "barrel", "x": 1040, "y": 530, "w": 36, "h": 56 },
+      { "material": "core", "x": 1040, "y": 304, "w": 44, "h": 44 }
+    ]
+  },
+  {
+    "id": "stage-5-citadel",
+    "index": 5,
+    "name": "Reactor Citadel",
+    "subtitle": "Three-story armored complex housing triple reactor cores.",
+    "worldWidth": 1408,
+    "worldHeight": 768,
+    "launcherPos": { "x": 145, "y": 524 },
+    "clearThresholdPct": 82,
+    "requireAllCores": true,
+    "ammo": {
+      "ap_shell": 3,
+      "he_mortar": 3,
+      "cluster_bomb": 2,
+      "bunker_buster": 2,
+      "shockwave_pulse": 2,
+      "thermal_laser": 2
+    },
+    "terrainBands": [
+      { "density": 1, "yStart": 560, "yEnd": 608 },
+      { "density": 2, "yStart": 608, "yEnd": 680 },
+      { "density": 3, "yStart": 680, "yEnd": 768 }
+    ],
+    "blocks": [
+      { "material": "concrete", "x": 760, "y": 506, "w": 34, "h": 108 },
+      { "material": "brick", "x": 890, "y": 506, "w": 30, "h": 108 },
+      { "material": "brick", "x": 1020, "y": 506, "w": 30, "h": 108 },
+      { "material": "concrete", "x": 1150, "y": 506, "w": 34, "h": 108 },
+      { "material": "barrel", "x": 825, "y": 530, "w": 36, "h": 56 },
+      { "material": "core", "x": 955, "y": 538, "w": 44, "h": 44 },
+      { "material": "barrel", "x": 1085, "y": 530, "w": 36, "h": 56 },
+      { "material": "concrete", "x": 955, "y": 440, "w": 430, "h": 24 },
+      { "material": "brick", "x": 800, "y": 384, "w": 28, "h": 88 },
+      { "material": "glass", "x": 900, "y": 384, "w": 22, "h": 88 },
+      { "material": "glass", "x": 1010, "y": 384, "w": 22, "h": 88 },
+      { "material": "brick", "x": 1110, "y": 384, "w": 28, "h": 88 },
+      { "material": "core", "x": 955, "y": 406, "w": 44, "h": 44 },
+      { "material": "wood", "x": 955, "y": 330, "w": 350, "h": 20 },
+      { "material": "wood", "x": 860, "y": 276, "w": 24, "h": 88 },
+      { "material": "glass", "x": 955, "y": 276, "w": 20, "h": 88 },
+      { "material": "wood", "x": 1050, "y": 276, "w": 24, "h": 88 },
+      { "material": "concrete", "x": 955, "y": 222, "w": 230, "h": 20 },
+      { "material": "core", "x": 955, "y": 190, "w": 44, "h": 44 }
+    ]
+  },
+  {
+    "id": "stage-6-bedrock-bastion",
+    "index": 6,
+    "name": "Bedrock Bastion",
+    "subtitle": "Reinforced fortress behind a bedrock shield. Deploy drills & plasma.",
+    "worldWidth": 1408,
+    "worldHeight": 768,
+    "launcherPos": { "x": 145, "y": 524 },
+    "clearThresholdPct": 85,
+    "requireAllCores": true,
+    "ammo": {
+      "ap_shell": 3,
+      "he_mortar": 2,
+      "cluster_bomb": 2,
+      "bunker_buster": 3,
+      "shockwave_pulse": 2,
+      "thermal_laser": 2
+    },
+    "terrainBands": [
+      { "density": 1, "yStart": 560, "yEnd": 600 },
+      { "density": 2, "yStart": 600, "yEnd": 664 },
+      { "density": 3, "yStart": 664, "yEnd": 768 },
+      { "density": 3, "yStart": 420, "yEnd": 560, "xStart": 650, "xEnd": 706 }
+    ],
+    "blocks": [
+      { "material": "concrete", "x": 800, "y": 504, "w": 36, "h": 112 },
+      { "material": "concrete", "x": 940, "y": 504, "w": 34, "h": 112 },
+      { "material": "concrete", "x": 1080, "y": 504, "w": 34, "h": 112 },
+      { "material": "concrete", "x": 1220, "y": 504, "w": 36, "h": 112 },
+      { "material": "barrel", "x": 870, "y": 530, "w": 36, "h": 56 },
+      { "material": "core", "x": 1010, "y": 538, "w": 44, "h": 44 },
+      { "material": "barrel", "x": 1150, "y": 530, "w": 36, "h": 56 },
+      { "material": "concrete", "x": 1010, "y": 436, "w": 460, "h": 24 },
+      { "material": "brick", "x": 840, "y": 380, "w": 28, "h": 88 },
+      { "material": "brick", "x": 960, "y": 380, "w": 28, "h": 88 },
+      { "material": "brick", "x": 1060, "y": 380, "w": 28, "h": 88 },
+      { "material": "brick", "x": 1180, "y": 380, "w": 28, "h": 88 },
+      { "material": "core", "x": 1010, "y": 402, "w": 44, "h": 44 },
+      { "material": "wood", "x": 1010, "y": 326, "w": 380, "h": 20 },
+      { "material": "glass", "x": 920, "y": 272, "w": 22, "h": 88 },
+      { "material": "glass", "x": 1100, "y": 272, "w": 22, "h": 88 },
+      { "material": "concrete", "x": 1010, "y": 218, "w": 230, "h": 20 },
+      { "material": "core", "x": 1010, "y": 294, "w": 44, "h": 44 }
+    ]
+  }
+]

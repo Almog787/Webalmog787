@@ -1,0 +1,932 @@
+{
+    "assets": {
+        "/app/applet/raw-assets": {
+            "isFolder": true,
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {},
+            "stats": {
+                "date": 1795897182025,
+                "duration": 12.802021000000195,
+                "success": true
+            }
+        },
+        "/app/applet/raw-assets/audio": {
+            "isFolder": true,
+            "parent": "/app/applet/raw-assets",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {},
+            "stats": {
+                "date": 1795897182026,
+                "duration": 12.079244000000017,
+                "success": true
+            }
+        },
+        "/app/applet/raw-assets/audio/sfx-sprite.wav": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/audio",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {},
+            "stats": {
+                "date": 1795897182026,
+                "duration": 278.15940899999987,
+                "success": true
+            },
+            "hash": "QEcFQg"
+        },
+        ".assetpack/audio/audio/sfx-sprite.mp3": {
+            "isFolder": false,
+            "transformParent": "/app/applet/raw-assets/audio/sfx-sprite.wav",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/audio/sfx-sprite-3scz.mp3": {
+            "isFolder": false,
+            "transformParent": ".assetpack/audio/audio/sfx-sprite.mp3",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/public/assets/audio/sfx-sprite-3scz.mp3": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/audio/sfx-sprite-3scz.mp3",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/audio/audio/sfx-sprite.ogg": {
+            "isFolder": false,
+            "transformParent": "/app/applet/raw-assets/audio/sfx-sprite.wav",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/audio/sfx-sprite-dNXE.ogg": {
+            "isFolder": false,
+            "transformParent": ".assetpack/audio/audio/sfx-sprite.ogg",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/public/assets/audio/sfx-sprite-dNXE.ogg": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/audio/sfx-sprite-dNXE.ogg",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/raw-assets/blocks{tps}": {
+            "isFolder": true,
+            "parent": "/app/applet/raw-assets",
+            "metaData": {
+                "tps": true
+            },
+            "inheritedMetaData": {},
+            "transformData": {},
+            "stats": {
+                "date": 1795897182027,
+                "duration": 530.642515,
+                "success": true
+            }
+        },
+        "/app/applet/raw-assets/blocks{tps}/barrel_0.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "JC2NIA"
+        },
+        "/app/applet/raw-assets/blocks{tps}/barrel_1.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "kX3KMw"
+        },
+        "/app/applet/raw-assets/blocks{tps}/brick_0.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "-UMKpQ"
+        },
+        "/app/applet/raw-assets/blocks{tps}/brick_1.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "5D1q2g"
+        },
+        "/app/applet/raw-assets/blocks{tps}/brick_2.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "0l_waw"
+        },
+        "/app/applet/raw-assets/blocks{tps}/brick_3.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "YiXrgg"
+        },
+        "/app/applet/raw-assets/blocks{tps}/concrete_0.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "Lw5tzQ"
+        },
+        "/app/applet/raw-assets/blocks{tps}/concrete_1.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "GQZjsg"
+        },
+        "/app/applet/raw-assets/blocks{tps}/concrete_2.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "eFLkBg"
+        },
+        "/app/applet/raw-assets/blocks{tps}/concrete_3.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "I-KZ5Q"
+        },
+        "/app/applet/raw-assets/blocks{tps}/core_0.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "YfWwRg"
+        },
+        "/app/applet/raw-assets/blocks{tps}/core_1.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "ckhfhg"
+        },
+        "/app/applet/raw-assets/blocks{tps}/debris_brick.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "JqYFqw"
+        },
+        "/app/applet/raw-assets/blocks{tps}/debris_concrete.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "i34u4g"
+        },
+        "/app/applet/raw-assets/blocks{tps}/debris_dirt.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "emEc"
+        },
+        "/app/applet/raw-assets/blocks{tps}/debris_glass.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "qljlKg"
+        },
+        "/app/applet/raw-assets/blocks{tps}/debris_wood.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "ZEEg_g"
+        },
+        "/app/applet/raw-assets/blocks{tps}/glass_0.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "P9P8Ng"
+        },
+        "/app/applet/raw-assets/blocks{tps}/glass_1.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "SiLd"
+        },
+        "/app/applet/raw-assets/blocks{tps}/glass_2.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "PxHsBQ"
+        },
+        "/app/applet/raw-assets/blocks{tps}/wood_0.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "rYuMbQ"
+        },
+        "/app/applet/raw-assets/blocks{tps}/wood_1.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "qVHTBA"
+        },
+        "/app/applet/raw-assets/blocks{tps}/wood_2.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "se04QA"
+        },
+        ".assetpack/texture-packer/blocks.png": {
+            "isFolder": false,
+            "transformParent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {
+                "mIgnore": true,
+                "nomip": true
+            },
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/compress/blocks.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer/blocks.png",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/blocks-GsPvYg.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/blocks.png",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        "/app/applet/public/assets/blocks-GsPvYg.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/blocks-GsPvYg.png",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/compress/blocks.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer/blocks.png",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/blocks-Jc6rZQ.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/blocks.webp",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        "/app/applet/public/assets/blocks-Jc6rZQ.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/blocks-Jc6rZQ.webp",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/texture-packer/blocks.json": {
+            "isFolder": false,
+            "transformParent": "/app/applet/raw-assets/blocks{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/texture-packer-compress/blocks.png.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer/blocks.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/json/blocks.png.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer-compress/blocks.png.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/cache-buster/blocks-3FaSgw.png.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/json/blocks.png.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        "/app/applet/public/assets/blocks--G108w.png.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/blocks-3FaSgw.png.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/texture-packer-compress/blocks.webp.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer/blocks.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/json/blocks.webp.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer-compress/blocks.webp.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/cache-buster/blocks-1xZ67g.webp.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/json/blocks.webp.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        "/app/applet/public/assets/blocks-_tXkFA.webp.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/blocks-1xZ67g.webp.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        "/app/applet/raw-assets/terrain": {
+            "isFolder": true,
+            "parent": "/app/applet/raw-assets",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {},
+            "stats": {
+                "date": 1795897182038,
+                "duration": 3.512999000000036,
+                "success": true
+            }
+        },
+        "/app/applet/raw-assets/terrain/bedrock.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/terrain",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {},
+            "stats": {
+                "date": 1795897182038,
+                "duration": 69.81197099999986,
+                "success": true
+            },
+            "hash": "WkgE"
+        },
+        ".assetpack/mipmap/terrain/bedrock.png": {
+            "isFolder": false,
+            "transformParent": "/app/applet/raw-assets/terrain/bedrock.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/compress/terrain/bedrock.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/mipmap/terrain/bedrock.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/terrain/bedrock-4UDSpg.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/terrain/bedrock.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/public/assets/terrain/bedrock-4UDSpg.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/terrain/bedrock-4UDSpg.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/compress/terrain/bedrock.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/mipmap/terrain/bedrock.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/terrain/bedrock-exFfgQ.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/terrain/bedrock.webp",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/public/assets/terrain/bedrock-exFfgQ.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/terrain/bedrock-exFfgQ.webp",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/raw-assets/terrain/clay.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/terrain",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {},
+            "stats": {
+                "date": 1795897182041,
+                "duration": 71.77186299999994,
+                "success": true
+            },
+            "hash": "bUgxtw"
+        },
+        ".assetpack/mipmap/terrain/clay.png": {
+            "isFolder": false,
+            "transformParent": "/app/applet/raw-assets/terrain/clay.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/compress/terrain/clay.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/mipmap/terrain/clay.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/terrain/clay-X2i2RQ.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/terrain/clay.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/public/assets/terrain/clay-X2i2RQ.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/terrain/clay-X2i2RQ.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/compress/terrain/clay.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/mipmap/terrain/clay.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/terrain/clay-npVD.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/terrain/clay.webp",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/public/assets/terrain/clay-npVD.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/terrain/clay-npVD.webp",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/raw-assets/terrain/soil.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/terrain",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {},
+            "stats": {
+                "date": 1795897182042,
+                "duration": 76.60646999999994,
+                "success": true
+            },
+            "hash": "s6HE4w"
+        },
+        ".assetpack/mipmap/terrain/soil.png": {
+            "isFolder": false,
+            "transformParent": "/app/applet/raw-assets/terrain/soil.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/compress/terrain/soil.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/mipmap/terrain/soil.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/terrain/soil-XBp6TA.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/terrain/soil.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/public/assets/terrain/soil-XBp6TA.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/terrain/soil-XBp6TA.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/compress/terrain/soil.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/mipmap/terrain/soil.png",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/terrain/soil-eTHQ_g.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/terrain/soil.webp",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/public/assets/terrain/soil-eTHQ_g.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/terrain/soil-eTHQ_g.webp",
+            "metaData": {},
+            "inheritedMetaData": {},
+            "transformData": {}
+        },
+        "/app/applet/raw-assets/vfx{tps}": {
+            "isFolder": true,
+            "parent": "/app/applet/raw-assets",
+            "metaData": {
+                "tps": true
+            },
+            "inheritedMetaData": {},
+            "transformData": {},
+            "stats": {
+                "date": 1795897182108,
+                "duration": 396.71324200000004,
+                "success": true
+            }
+        },
+        "/app/applet/raw-assets/vfx{tps}/fire.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/vfx{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "rOO7lQ"
+        },
+        "/app/applet/raw-assets/vfx{tps}/muzzle.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/vfx{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "0Bb9bw"
+        },
+        "/app/applet/raw-assets/vfx{tps}/smoke.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/vfx{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "YL1ucg"
+        },
+        "/app/applet/raw-assets/vfx{tps}/spark.png": {
+            "isFolder": false,
+            "parent": "/app/applet/raw-assets/vfx{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {},
+            "hash": "pbg3ag"
+        },
+        ".assetpack/texture-packer/vfx.png": {
+            "isFolder": false,
+            "transformParent": "/app/applet/raw-assets/vfx{tps}",
+            "metaData": {
+                "mIgnore": true,
+                "nomip": true
+            },
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/compress/vfx.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer/vfx.png",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/vfx-fCbgSQ.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/vfx.png",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        "/app/applet/public/assets/vfx-fCbgSQ.png": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/vfx-fCbgSQ.png",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/compress/vfx.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer/vfx.png",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/cache-buster/vfx-xMqTKg.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/compress/vfx.webp",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        "/app/applet/public/assets/vfx-xMqTKg.webp": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/vfx-xMqTKg.webp",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true,
+                "mIgnore": true,
+                "nomip": true
+            },
+            "transformData": {}
+        },
+        ".assetpack/texture-packer/vfx.json": {
+            "isFolder": false,
+            "transformParent": "/app/applet/raw-assets/vfx{tps}",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/texture-packer-compress/vfx.png.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer/vfx.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/json/vfx.png.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer-compress/vfx.png.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/cache-buster/vfx-QWSNwg.png.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/json/vfx.png.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        "/app/applet/public/assets/vfx-ich4UA.png.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/vfx-QWSNwg.png.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/texture-packer-compress/vfx.webp.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer/vfx.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/json/vfx.webp.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/texture-packer-compress/vfx.webp.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        ".assetpack/cache-buster/vfx-TCWK.webp.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/json/vfx.webp.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        },
+        "/app/applet/public/assets/vfx-xo3sug.webp.json": {
+            "isFolder": false,
+            "transformParent": ".assetpack/cache-buster/vfx-TCWK.webp.json",
+            "metaData": {},
+            "inheritedMetaData": {
+                "tps": true
+            },
+            "transformData": {
+                "page": 0
+            }
+        }
+    }
+}
