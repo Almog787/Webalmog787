@@ -234,16 +234,61 @@
       { "material": "core", "x": 1010, "y": 538, "w": 44, "h": 44 },
       { "material": "barrel", "x": 1150, "y": 530, "w": 36, "h": 56 },
       { "material": "concrete", "x": 1010, "y": 436, "w": 460, "h": 24 },
-      { "material": "brick", "x": 840, "y": 380, "w": 28, "h": 88 },
+      { "material": "metal", "x": 840, "y": 380, "w": 28, "h": 88 },
       { "material": "brick", "x": 960, "y": 380, "w": 28, "h": 88 },
       { "material": "brick", "x": 1060, "y": 380, "w": 28, "h": 88 },
-      { "material": "brick", "x": 1180, "y": 380, "w": 28, "h": 88 },
+      { "material": "metal", "x": 1180, "y": 380, "w": 28, "h": 88 },
       { "material": "core", "x": 1010, "y": 402, "w": 44, "h": 44 },
-      { "material": "wood", "x": 1010, "y": 326, "w": 380, "h": 20 },
+      { "material": "metal", "x": 1010, "y": 326, "w": 380, "h": 20 },
       { "material": "glass", "x": 920, "y": 272, "w": 22, "h": 88 },
       { "material": "glass", "x": 1100, "y": 272, "w": 22, "h": 88 },
       { "material": "concrete", "x": 1010, "y": 218, "w": 230, "h": 20 },
       { "material": "core", "x": 1010, "y": 294, "w": 44, "h": 44 }
+    ]
+  },
+  {
+    "id": "stage-7-steel-foundry",
+    "index": 7,
+    "name": "Steel Foundry Vault",
+    "subtitle": "Riveted steel truss bridge over subterranean clay shafts and volatile fuel drums.",
+    "worldWidth": 1408,
+    "worldHeight": 768,
+    "launcherPos": { "x": 145, "y": 524 },
+    "clearThresholdPct": 82,
+    "requireAllCores": true,
+    "ammo": {
+      "ap_shell": 3,
+      "he_mortar": 3,
+      "cluster_bomb": 2,
+      "bunker_buster": 3,
+      "shockwave_pulse": 2,
+      "thermal_laser": 3
+    },
+    "terrainBands": [
+      { "density": 1, "yStart": 560, "yEnd": 604 },
+      { "density": 2, "yStart": 604, "yEnd": 672 },
+      { "density": 3, "yStart": 672, "yEnd": 768 }
+    ],
+    "terrainCarves": [
+      { "shape": "line", "x": 860, "y": 560, "x2": 1060, "y2": 625, "width": 36 }
+    ],
+    "blocks": [
+      { "material": "metal", "x": 760, "y": 506, "w": 32, "h": 108, "anchored": true },
+      { "material": "concrete", "x": 960, "y": 506, "w": 34, "h": 108 },
+      { "material": "metal", "x": 1160, "y": 506, "w": 32, "h": 108, "anchored": true },
+      { "material": "barrel", "x": 840, "y": 530, "w": 36, "h": 56 },
+      { "material": "barrel", "x": 1080, "y": 530, "w": 36, "h": 56 },
+      { "material": "metal", "x": 960, "y": 440, "w": 440, "h": 24 },
+      { "material": "brick", "x": 810, "y": 384, "w": 28, "h": 88 },
+      { "material": "glass", "x": 900, "y": 384, "w": 22, "h": 88 },
+      { "material": "glass", "x": 1020, "y": 384, "w": 22, "h": 88 },
+      { "material": "brick", "x": 1110, "y": 384, "w": 28, "h": 88 },
+      { "material": "core", "x": 960, "y": 406, "w": 44, "h": 44 },
+      { "material": "wood", "x": 960, "y": 330, "w": 340, "h": 20 },
+      { "material": "glass", "x": 870, "y": 276, "w": 22, "h": 88 },
+      { "material": "glass", "x": 1050, "y": 276, "w": 22, "h": 88 },
+      { "material": "metal", "x": 960, "y": 222, "w": 230, "h": 20 },
+      { "material": "core", "x": 960, "y": 298, "w": 44, "h": 44 }
     ]
   }
 ]

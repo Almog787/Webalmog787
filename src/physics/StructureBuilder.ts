@@ -5,8 +5,11 @@ import type { DebrisObjectPool } from '../core/ObjectPool';
 import type { LevelDefinition, MaterialSpec, MaterialType } from '../types/game';
 import type { CameraEffects } from '../vfx/CameraEffects';
 import type { ParticleSystem } from '../vfx/ParticleSystem';
+import type { ScorePopupManager } from '../vfx/ScorePopupManager';
+import type { FragmentWorkerClient } from '../workers/fragmentWorkerClient';
 import { PIXELS_PER_METER } from './PhysicsWorld';
 import type { TerrainGrid } from './TerrainGrid';
+import type { VoronoiPt } from './VoronoiFracture';
 
 export const MATERIAL_SPECS: Record<MaterialType, MaterialSpec> = {
   glass: {
@@ -73,6 +76,22 @@ export const MATERIAL_SPECS: Record<MaterialType, MaterialSpec> = {
     spritePrefix: 'concrete',
     maxSpriteStage: 3,
   },
+  metal: {
+    type: 'metal',
+    label: 'Steel Girder',
+    density: 3.2,
+    friction: 0.55,
+    restitution: 0.16,
+    maxHp: 460,
+    contactForceThreshold: 18500,
+    damageThresholds: [0.72, 0.4, 0.16],
+    maxJointStrainPx: 7.5,
+    maxJointAngleRad: 0.18,
+    scoreValue: 340,
+    color: 0x64748b,
+    spritePrefix: 'concrete',
+    maxSpriteStage: 3,
+  },
   barrel: {
     type: 'barrel',
     label: 'Fuel Drum',
@@ -114,7 +133,7 @@ export interface BlockInstance {
   body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
   sprite: Container;
-  tileVisual: TilingSprite;
+  tileVisual: TilingSprite | null;
   crackOverlay: Graphics;
   w: number;
   h: number;
@@ -124,6 +143,8 @@ export interface BlockInstance {
   massScore: number;
   destroyed: boolean;
   isFragment: boolean;
+  shardAgeSec: number;
+  shardMaxLifeSec: number;
   onFireSec: number;
   prevX: number;
   prevY: number;
@@ -142,7 +163,8 @@ interface JointLink {
   initialAngleDiff: number;
 }
 
-const MAX_DYNAMIC_FRAGMENTS = 24;
+const MAX_DYNAMIC_FRAGMENTS = 28;
+const COMBO_WINDOW_SEC = 0.65;
 
 export class StructureBuilder {
   private readonly world: RAPIER.World;
@@ -154,6 +176,8 @@ export class StructureBuilder {
   private readonly cameraEffects: CameraEffects;
   private readonly sound: SoundEngine;
   private readonly terrain: TerrainGrid;
+  private readonly fragmentClient: FragmentWorkerClient;
+  private readonly popups: ScorePopupManager;
 
   private readonly blocks: BlockInstance[] = [];
   private readonly colliderToBlock = new Map<number, BlockInstance>();
@@ -173,11 +197,18 @@ export class StructureBuilder {
   private fireSpreadAccum = 0;
   private settleGraceSec = 0.45;
 
+  // Rolling time-window ComboTracker (adapted from feliperyba/angry-aliens-phaser)
+  private comboCount = 0;
+  private comboTimerSec = 0;
+  private lastComboX = 0;
+  private lastComboY = 0;
+
   private static readonly IMPACT_WEIGHT_MULT: Record<MaterialType, number> = {
     glass: 4.5,
     wood: 8.0,
     brick: 11.0,
     concrete: 16.0,
+    metal: 20.0,
     barrel: 5.5,
     core: 9.0,
   };
@@ -192,6 +223,8 @@ export class StructureBuilder {
     cameraEffects: CameraEffects;
     sound: SoundEngine;
     terrain: TerrainGrid;
+    fragmentClient: FragmentWorkerClient;
+    popups: ScorePopupManager;
   }) {
     this.world = deps.world;
     this.layer = deps.layer;
@@ -202,6 +235,8 @@ export class StructureBuilder {
     this.cameraEffects = deps.cameraEffects;
     this.sound = deps.sound;
     this.terrain = deps.terrain;
+    this.fragmentClient = deps.fragmentClient;
+    this.popups = deps.popups;
   }
 
   private createBlockVisual(
@@ -216,7 +251,6 @@ export class StructureBuilder {
     const tex = this.textures[texKey] ?? this.fallbackTexture;
     const isFallback = tex === this.fallbackTexture;
 
-    // Seamless TilingSprite prevents long beams from stretching textures vertically/horizontally
     const scaleRatio = isFallback ? 1 : Math.max(0.38, Math.min(1.0, Math.min(w, h) / 42));
     const tileVisual = new TilingSprite({
       texture: tex,
@@ -225,22 +259,20 @@ export class StructureBuilder {
       anchor: 0.5,
       tileScale: { x: scaleRatio, y: scaleRatio },
     });
-    if (isFallback) {
-      tileVisual.tint = spec.color;
+    if (isFallback || material === 'metal') {
+      tileVisual.tint = material === 'metal' ? 0x64748b : spec.color;
     }
     if (material === 'glass') {
       tileVisual.alpha = 0.78;
     }
     container.addChild(tileVisual);
 
-    // Crisp architectural detail overlay (rivets, mullions, mortar, bevels)
     const arch = new Graphics();
     const hw = w * 0.5;
     const hh = h * 0.5;
 
-    // Subtle top-left bevel highlight and bottom-right drop shadow
     arch.moveTo(-hw + 1, hh - 1).lineTo(-hw + 1, -hh + 1).lineTo(hw - 1, -hh + 1)
-      .stroke({ width: 1.4, color: 0xffffff, alpha: material === 'glass' ? 0.55 : 0.22 });
+      .stroke({ width: 1.4, color: 0xffffff, alpha: material === 'glass' ? 0.55 : material === 'metal' ? 0.35 : 0.22 });
     arch.moveTo(hw - 1, -hh + 1).lineTo(hw - 1, hh - 1).lineTo(-hw + 1, hh - 1)
       .stroke({ width: 1.6, color: 0x090d16, alpha: 0.45 });
 
@@ -252,6 +284,24 @@ export class StructureBuilder {
       if (w >= 72) {
         for (let mx = -hw + 36; mx < hw - 18; mx += 44) {
           arch.moveTo(mx, -hh).lineTo(mx, hh).stroke({ width: 1.5, color: 0x94a3b8, alpha: 0.55 });
+        }
+      }
+    } else if (material === 'metal') {
+      // Riveted steel girder I-beam flanges + diagonal truss bracings
+      arch.rect(-hw, -hh, w, h).stroke({ width: 1.8, color: 0x1e293b, alpha: 0.92 });
+      if (w >= h * 1.6) {
+        // Horizontal I-beam flanges & rivets
+        arch.rect(-hw + 1, -hh + 2, w - 2, 4).fill({ color: 0x94a3b8, alpha: 0.45 });
+        arch.rect(-hw + 1, hh - 6, w - 2, 4).fill({ color: 0x0f172a, alpha: 0.45 });
+        for (let rx = -hw + 14; rx <= hw - 10; rx += 28) {
+          arch.circle(rx, 0, 2).fill({ color: 0xcbd5e1, alpha: 0.78 });
+        }
+      } else {
+        // Vertical steel column flanges & rivets
+        arch.rect(-hw + 2, -hh + 1, 4, h - 2).fill({ color: 0x94a3b8, alpha: 0.45 });
+        arch.rect(hw - 6, -hh + 1, 4, h - 2).fill({ color: 0x0f172a, alpha: 0.45 });
+        for (let ry = -hh + 14; ry <= hh - 10; ry += 28) {
+          arch.circle(0, ry, 2).fill({ color: 0xcbd5e1, alpha: 0.78 });
         }
       }
     } else if (material === 'wood') {
@@ -286,6 +336,42 @@ export class StructureBuilder {
     return { container, tileVisual, crackOverlay };
   }
 
+  private createVoronoiShardVisual(
+    material: MaterialType,
+    spec: MaterialSpec,
+    localVertices: VoronoiPt[],
+  ): { container: Container; crackOverlay: Graphics } {
+    const container = new Container();
+    const poly = new Graphics();
+    const flat: number[] = [];
+    for (const p of localVertices) {
+      flat.push(p.x, p.y);
+    }
+
+    const fillAlpha = material === 'glass' ? 0.72 : 0.96;
+    const strokeColor =
+      material === 'glass' ? 0xe0f2fe : material === 'metal' ? 0x1e293b : 0x0f172a;
+    poly
+      .poly(flat)
+      .fill({ color: spec.color, alpha: fillAlpha })
+      .stroke({ width: material === 'glass' ? 1.2 : 1.5, color: strokeColor, alpha: 0.85 });
+
+    // Subtle specular bevel along first edge
+    if (localVertices.length >= 2) {
+      const a = localVertices[0]!;
+      const b = localVertices[1]!;
+      poly
+        .moveTo(a.x * 0.8, a.y * 0.8)
+        .lineTo(b.x * 0.8, b.y * 0.8)
+        .stroke({ width: 1.1, color: 0xffffff, alpha: material === 'glass' ? 0.55 : 0.25 });
+    }
+    container.addChild(poly);
+
+    const crackOverlay = new Graphics();
+    container.addChild(crackOverlay);
+    return { container, crackOverlay };
+  }
+
   private drawCracks(block: BlockInstance, stage: number): void {
     const g = block.crackOverlay;
     g.clear();
@@ -293,7 +379,8 @@ export class StructureBuilder {
 
     const hw = block.w * 0.5;
     const hh = block.h * 0.5;
-    const strokeColor = block.material === 'glass' ? 0xe0f2fe : 0x090d16;
+    const strokeColor =
+      block.material === 'glass' ? 0xe0f2fe : block.material === 'metal' ? 0xf97316 : 0x090d16;
     const alpha = block.material === 'glass' ? 0.85 : Math.min(0.88, 0.42 + stage * 0.16);
 
     const lines = Math.min(8, 2 + stage * 2);
@@ -322,6 +409,7 @@ export class StructureBuilder {
     angleRad: number;
     anchored: boolean;
     isFragment: boolean;
+    polygonVertices?: VoronoiPt[];
     hpOverride?: number;
     vx?: number;
     vy?: number;
@@ -331,8 +419,8 @@ export class StructureBuilder {
     const bodyDesc = (params.anchored ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic())
       .setTranslation(params.x, params.y)
       .setRotation(params.angleRad)
-      .setLinearDamping(0.2)
-      .setAngularDamping(0.35);
+      .setLinearDamping(params.isFragment ? 0.25 : 0.2)
+      .setAngularDamping(params.isFragment ? 0.4 : 0.35);
 
     if (params.vx !== undefined && params.vy !== undefined) {
       bodyDesc.setLinvel(params.vx, params.vy);
@@ -345,20 +433,53 @@ export class StructureBuilder {
     const areaWeight = Math.max(0.4, (params.w * params.h) / (48 * 48));
     const maxHp = params.hpOverride ?? spec.maxHp * Math.sqrt(areaWeight);
 
-    const colliderDesc = RAPIER.ColliderDesc.cuboid(params.w * 0.5, params.h * 0.5)
+    let colliderDesc: RAPIER.ColliderDesc | null = null;
+    if (params.polygonVertices && params.polygonVertices.length >= 3) {
+      const flat = new Float32Array(params.polygonVertices.length * 2);
+      for (let i = 0; i < params.polygonVertices.length; i++) {
+        flat[i * 2] = params.polygonVertices[i]!.x;
+        flat[i * 2 + 1] = params.polygonVertices[i]!.y;
+      }
+      colliderDesc = RAPIER.ColliderDesc.convexHull(flat);
+    }
+    if (!colliderDesc) {
+      colliderDesc = RAPIER.ColliderDesc.cuboid(
+        Math.max(4, params.w * 0.5),
+        Math.max(4, params.h * 0.5),
+      );
+    }
+
+    colliderDesc
       .setDensity(spec.density)
       .setFriction(spec.friction)
       .setRestitution(spec.restitution)
       .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
       .setContactForceEventThreshold(spec.contactForceThreshold * 400)
-      .setCollisionGroups((0x0002 << 16) | 0xffff);
+      .setCollisionGroups(
+        params.isFragment ? (0x0004 << 16) | 0x0003 : (0x0002 << 16) | 0xffff,
+      );
 
     const collider = this.world.createCollider(colliderDesc, body);
-    const visual = this.createBlockVisual(params.material, spec, params.w, params.h);
-    visual.container.x = params.x;
-    visual.container.y = params.y;
-    visual.container.rotation = params.angleRad;
-    this.layer.addChild(visual.container);
+
+    let container: Container;
+    let tileVisual: TilingSprite | null = null;
+    let crackOverlay: Graphics;
+
+    if (params.polygonVertices && params.polygonVertices.length >= 3) {
+      const shardVis = this.createVoronoiShardVisual(params.material, spec, params.polygonVertices);
+      container = shardVis.container;
+      crackOverlay = shardVis.crackOverlay;
+    } else {
+      const boxVis = this.createBlockVisual(params.material, spec, params.w, params.h);
+      container = boxVis.container;
+      tileVisual = boxVis.tileVisual;
+      crackOverlay = boxVis.crackOverlay;
+    }
+
+    container.x = params.x;
+    container.y = params.y;
+    container.rotation = params.angleRad;
+    this.layer.addChild(container);
 
     const massScore = params.isFragment ? 0 : params.w * params.h * spec.density;
     const block: BlockInstance = {
@@ -367,9 +488,9 @@ export class StructureBuilder {
       spec,
       body,
       collider,
-      sprite: visual.container,
-      tileVisual: visual.tileVisual,
-      crackOverlay: visual.crackOverlay,
+      sprite: container,
+      tileVisual,
+      crackOverlay,
       w: params.w,
       h: params.h,
       hp: maxHp,
@@ -378,6 +499,8 @@ export class StructureBuilder {
       massScore,
       destroyed: false,
       isFragment: params.isFragment,
+      shardAgeSec: 0,
+      shardMaxLifeSec: params.isFragment ? 4.4 + Math.random() * 1.8 : 0,
       onFireSec: 0,
       prevX: params.x,
       prevY: params.y,
@@ -400,6 +523,7 @@ export class StructureBuilder {
   public buildFromLevel(level: LevelDefinition): void {
     this.dispose();
     this.settleGraceSec = 0.45;
+    this.fragmentClient.prewarmLevel(level.blocks);
 
     for (const def of level.blocks) {
       const angleRad = ((def.angleDeg ?? 0) * Math.PI) / 180;
@@ -473,6 +597,27 @@ export class StructureBuilder {
     };
   }
 
+  /**
+   * WakeCascadeManager (adapted from feliperyba/angry-aliens-phaser):
+   * Whenever a support block shatters or a joint snaps, wake sleeping rigid bodies in the
+   * vertical collapse column above it and nearby radial zone so towers topple cleanly.
+   */
+  public wakeCascade(cx: number, cy: number, halfWidth: number, radius = 150): void {
+    const colHalfW = Math.max(48, halfWidth + 28);
+    const rSq = radius * radius;
+    for (const b of this.blocks) {
+      if (b.destroyed || b.body.isFixed()) continue;
+      const dx = Math.abs(b.currX - cx);
+      const inUpperColumn = dx <= colHalfW && b.currY <= cy + 48 && b.currY >= cy - 420;
+      const dSq = (b.currX - cx) ** 2 + (b.currY - cy) ** 2;
+      if (inUpperColumn || dSq <= rSq) {
+        if (b.body.isSleeping()) {
+          b.body.wakeUp();
+        }
+      }
+    }
+  }
+
   public preStep(): void {
     for (const b of this.blocks) {
       if (b.destroyed) continue;
@@ -487,19 +632,46 @@ export class StructureBuilder {
       this.settleGraceSec = Math.max(0, this.settleGraceSec - dt);
     }
 
+    if (this.comboTimerSec > 0) {
+      this.comboTimerSec -= dt;
+      if (this.comboTimerSec <= 0) {
+        if (this.comboCount >= 3) {
+          const comboBonus = this.comboCount * 45;
+          this.chainBonusScore += comboBonus;
+          this.popups.spawnCombo(this.lastComboX, this.lastComboY, this.comboCount, comboBonus);
+          this.sound.playCombo(this.comboCount);
+        }
+        this.comboCount = 0;
+      }
+    }
+
     this.fireSpreadAccum += dt;
     const spreadThisTick = this.fireSpreadAccum >= 0.28;
     if (spreadThisTick) {
       this.fireSpreadAccum = 0;
     }
 
-    // 1. Update positions, burn timers, and fire propagation
+    const retiredShards: BlockInstance[] = [];
+
+    // 1. Update positions, burn timers, shard lifetimes, and fire propagation
     for (const b of this.blocks) {
       if (b.destroyed) continue;
       const pos = b.body.translation();
       b.currX = pos.x;
       b.currY = pos.y;
       b.currAngle = b.body.rotation();
+
+      if (b.isFragment) {
+        b.shardAgeSec += dt;
+        const remain = b.shardMaxLifeSec - b.shardAgeSec;
+        if (remain <= 0) {
+          retiredShards.push(b);
+          continue;
+        }
+        if (remain < 0.85) {
+          b.sprite.alpha = Math.max(0, remain / 0.85);
+        }
+      }
 
       if (b.onFireSec > 0) {
         b.onFireSec -= dt;
@@ -524,9 +696,13 @@ export class StructureBuilder {
         }
       }
 
-      if (pos.y > worldHeight + 180) {
+      if (pos.y > worldHeight + 180 && !b.destroyed) {
         this.destroyBlock(b, true, 0, 1);
       }
+    }
+
+    for (const shard of retiredShards) {
+      this.retireFragment(shard);
     }
 
     // 2. Drain Rapier contact force events into a JS array FIRST so world mutations never alias WASM borrows
@@ -561,6 +737,9 @@ export class StructureBuilder {
             const dmg = ((ev.forceMag - threshold) / weight) * 14;
             const isChain = !this.activeDirectWeaponFrame;
             this.damageBlock(block, dmg, isChain, 0, 0);
+            if (block.material === 'metal') {
+              this.particles.emitTrail(block.currX, block.currY, 0xfef08a, 'spark');
+            }
             this.sound.playImpact(block.material, block.currX, Math.min(1, dmg / 45));
           }
         };
@@ -574,11 +753,7 @@ export class StructureBuilder {
     for (let i = this.joints.length - 1; i >= 0; i--) {
       const link = this.joints[i]!;
       if (link.blockA.destroyed || link.blockB.destroyed) {
-        try {
-          this.world.removeImpulseJoint(link.joint, true);
-        } catch {
-          // already removed
-        }
+        // Rapier automatically removes attached joints when a RigidBody is removed; just drop the JS ref.
         this.joints.splice(i, 1);
         continue;
       }
@@ -594,6 +769,7 @@ export class StructureBuilder {
         this.world.removeImpulseJoint(link.joint, true);
         link.blockA.body.wakeUp();
         link.blockB.body.wakeUp();
+        this.wakeCascade(link.blockA.currX, link.blockA.currY, link.blockA.w * 0.5, 110);
         this.joints.splice(i, 1);
       }
     }
@@ -601,7 +777,7 @@ export class StructureBuilder {
     // 4. Process any queued fuel barrel secondary detonations
     while (this.pendingBarrelBlasts.length > 0) {
       const blast = this.pendingBarrelBlasts.shift()!;
-      this.applyExplosion(blast.x, blast.y, 130, 250, 275, 64, true, false);
+      this.applyExplosion(blast.x, blast.y, 138, 260, 290, 66, true, false);
     }
 
     this.activeDirectWeaponFrame = false;
@@ -616,10 +792,27 @@ export class StructureBuilder {
     craterRadius: number,
     isChainReaction = false,
     canBreakBedrock = false,
+    polygonCarvePts?: Array<{ x: number; y: number }>,
   ): void {
     this.activeDirectWeaponFrame = !isChainReaction;
 
-    if (craterRadius > 0) {
+    if (polygonCarvePts && polygonCarvePts.length >= 3) {
+      const carved = this.terrain.carvePolygon(polygonCarvePts, 14, canBreakBedrock);
+      if (carved > 0) {
+        this.debrisPool.spawnBurst(
+          cx,
+          cy - 6,
+          craterRadius * 0.85,
+          craterRadius * 0.45,
+          Math.min(16, 5 + Math.floor(carved / 18)),
+          'debris_dirt',
+          0x6b4c35,
+          0,
+          -250,
+          260,
+        );
+      }
+    } else if (craterRadius > 0) {
       const carved = this.terrain.carveCrater(cx, cy, craterRadius, canBreakBedrock, false);
       if (carved > 0) {
         this.debrisPool.spawnBurst(
@@ -637,6 +830,7 @@ export class StructureBuilder {
       }
     }
     this.debrisPool.applyRadialImpulse(cx, cy, blastRadius, impulseStrength);
+    this.wakeCascade(cx, cy, blastRadius * 0.8, blastRadius * 1.35);
 
     const rSq = blastRadius * blastRadius;
     for (const b of this.blocks) {
@@ -662,7 +856,8 @@ export class StructureBuilder {
       }
 
       if (damage > 0) {
-        this.damageBlock(b, damage * falloff, isChainReaction, nx * 240, ny * 240);
+        const matMultiplier = b.material === 'metal' && !canBreakBedrock ? 0.55 : 1.0;
+        this.damageBlock(b, damage * falloff * matMultiplier, isChainReaction, nx * 240, ny * 240);
       }
     }
 
@@ -690,6 +885,11 @@ export class StructureBuilder {
       block.body.applyImpulse({ x: dirX * impulse * PIXELS_PER_METER, y: dirY * impulse * PIXELS_PER_METER }, true);
       block.body.wakeUp();
     }
+    if (block.material === 'metal') {
+      for (let i = 0; i < 4; i++) {
+        this.particles.emitTrail(block.currX, block.currY, 0xfef08a, 'spark');
+      }
+    }
     this.damageBlock(block, damage, false, dirX * 260, dirY * 260);
     this.sound.playImpact(block.material, block.currX, Math.min(1, damage / 100));
     return block;
@@ -702,7 +902,9 @@ export class StructureBuilder {
     if (block.material === 'wood' || block.material === 'barrel') {
       block.onFireSec = Math.max(block.onFireSec, 2.5);
     }
-    this.damageBlock(block, damage, false, 0, -40);
+    // Plasma beam melts metal & concrete super-effectively
+    const thermalMult = block.material === 'metal' || block.material === 'concrete' ? 1.45 : 1.0;
+    this.damageBlock(block, damage * thermalMult, false, 0, -40);
     this.particles.emitTrail(hitX, hitY, 0xfbbf24, 'spark');
   }
 
@@ -733,52 +935,86 @@ export class StructureBuilder {
     stage = Math.min(stage, block.spec.maxSpriteStage);
     if (stage !== block.damageStage) {
       block.damageStage = stage;
-      const texKey = `${block.spec.spritePrefix}_${stage}`;
-      const tex = this.textures[texKey];
-      if (tex && block.tileVisual.texture !== tex) {
-        block.tileVisual.texture = tex;
+      if (block.tileVisual) {
+        const texKey = `${block.spec.spritePrefix}_${stage}`;
+        const tex = this.textures[texKey];
+        if (tex && block.tileVisual.texture !== tex) {
+          block.tileVisual.texture = tex;
+        }
       }
       this.drawCracks(block, stage);
     }
   }
 
-  private spawnBeamFractureHalves(
+  /**
+   * True Voronoi polygon fragmentation + FragmentVelocity blending
+   * (adapted from feliperyba/angry-aliens-phaser).
+   */
+  private spawnVoronoiShards(
     block: BlockInstance,
+    parentVel: { x: number; y: number },
+    parentAngVel: number,
     blastDirX: number,
     blastDirY: number,
   ): void {
-    const splitHorizontal = block.w >= block.h;
-    const halfW = splitHorizontal ? Math.max(24, block.w * 0.5 - 3) : block.w;
-    const halfH = splitHorizontal ? block.h : Math.max(24, block.h * 0.5 - 3);
-    const offset = (splitHorizontal ? block.w : block.h) * 0.25;
+    const tpl = this.fragmentClient.getOrGenerateTemplate(block.material, block.w, block.h, block.id);
+    const cos = Math.cos(block.currAngle);
+    const sin = Math.sin(block.currAngle);
 
-    const c = Math.cos(block.currAngle);
-    const s = Math.sin(block.currAngle);
-    const axisX = splitHorizontal ? c : -s;
-    const axisY = splitHorizontal ? s : c;
+    const budget = MAX_DYNAMIC_FRAGMENTS - this.activeFragmentCount;
+    const maxToSpawn = Math.min(budget, tpl.shards.length, block.material === 'glass' ? 5 : 4);
 
-    const parentVel = block.body.linvel();
-    const parentAngVel = block.body.angvel();
+    for (let i = 0; i < maxToSpawn; i++) {
+      const shard = tpl.shards[i]!;
+      const wx = block.currX + shard.offsetX * cos - shard.offsetY * sin;
+      const wy = block.currY + shard.offsetX * sin + shard.offsetY * cos;
 
-    for (const sign of [-1, 1] as const) {
-      const fx = block.currX + axisX * offset * sign;
-      const fy = block.currY + axisY * offset * sign;
-      const vx = parentVel.x + axisX * sign * 45 + blastDirX * 0.25;
-      const vy = parentVel.y + axisY * sign * 45 - 35 + blastDirY * 0.25;
+      // Radial spread outward from block center + blast impulse blend + slight upward pop
+      const outDist = Math.max(4, Math.hypot(shard.offsetX, shard.offsetY));
+      const worldOffX = shard.offsetX * cos - shard.offsetY * sin;
+      const worldOffY = shard.offsetX * sin + shard.offsetY * cos;
+      const spreadSpeed = (block.material === 'glass' ? 140 : 95) * (0.7 + Math.random() * 0.6);
+
+      const vx = parentVel.x * 0.55 + (worldOffX / outDist) * spreadSpeed + blastDirX * 0.35;
+      const vy = parentVel.y * 0.55 + (worldOffY / outDist) * spreadSpeed - 35 + blastDirY * 0.35;
+
+      const approxSize = Math.max(12, Math.sqrt(shard.area));
+      const angSpin =
+        block.material === 'metal'
+          ? (Math.random() - 0.5) * 3.5
+          : parentAngVel * 0.6 + (Math.random() - 0.5) * 7.5;
+
       this.spawnBlockInternal({
         material: block.material,
-        x: fx,
-        y: fy,
-        w: halfW,
-        h: halfH,
-        angleRad: block.currAngle + sign * 0.04,
+        x: wx,
+        y: wy,
+        w: approxSize,
+        h: approxSize,
+        angleRad: block.currAngle,
         anchored: false,
         isFragment: true,
-        hpOverride: block.maxHp * 0.34,
+        polygonVertices: shard.localVertices,
+        hpOverride: Math.max(14, block.maxHp * shard.areaRatio * 0.8),
         vx,
         vy,
-        angVel: parentAngVel + sign * (1.8 + Math.random() * 1.4),
+        angVel: angSpin,
       });
+    }
+  }
+
+  private retireFragment(block: BlockInstance): void {
+    if (block.destroyed) return;
+    block.destroyed = true;
+    this.activeFragmentCount = Math.max(0, this.activeFragmentCount - 1);
+    this.colliderToBlock.delete(block.collider.handle);
+    if (block.sprite.parent === this.layer) {
+      this.layer.removeChild(block.sprite);
+    }
+    block.sprite.destroy({ children: true });
+    try {
+      this.world.removeRigidBody(block.body);
+    } catch {
+      // ignore if world freed
     }
   }
 
@@ -801,25 +1037,44 @@ export class StructureBuilder {
     }
 
     if (!block.isFragment) {
+      const pts = isChainReaction ? Math.round(block.spec.scoreValue * 1.5) : block.spec.scoreValue;
       if (isChainReaction) {
-        this.chainBonusScore += Math.round(block.spec.scoreValue * 1.5);
+        this.chainBonusScore += pts;
       } else {
-        this.directScore += block.spec.scoreValue;
+        this.directScore += pts;
       }
+
+      const popupColor =
+        block.material === 'core'
+          ? '#22d3ee'
+          : isChainReaction
+            ? '#34d399'
+            : '#fbbf24';
+      const suffix = block.material === 'core' ? ' CORE!' : '';
+      this.popups.spawnScore(block.currX, block.currY, pts, popupColor, suffix);
+
+      this.comboCount++;
+      this.comboTimerSec = COMBO_WINDOW_SEC;
+      this.lastComboX = block.currX;
+      this.lastComboY = block.currY;
     }
 
-    // Dynamic structural fracturing: large beams snap into physical tumbling half-sections!
-    const canFracture =
+    const canVoronoiShatter =
       !block.isFragment &&
-      (block.material === 'wood' || block.material === 'brick' || block.material === 'concrete') &&
-      (block.w >= 96 || block.h >= 72) &&
+      block.material !== 'barrel' &&
+      block.w * block.h >= 420 &&
       this.activeFragmentCount + 2 <= MAX_DYNAMIC_FRAGMENTS;
 
-    // Particle Curtain hides body-to-debris/fracture swap
+    // Read body velocities BEFORE removing RigidBody from Rapier world (never touch freed WASM handles)
+    const rawVel = block.body.linvel();
+    const parentVel = { x: rawVel.x, y: rawVel.y };
+    const parentAngVel = block.body.angvel();
+
+    // Particle Curtain hides body-to-voronoi-shard swap cleanly
     this.particles.emitParticleCurtain(block.currX, block.currY, block.w, block.h, block.spec.color);
 
     const debrisKey =
-      block.material === 'core'
+      block.material === 'core' || block.material === 'metal'
         ? 'debris_concrete'
         : block.material === 'barrel'
           ? 'debris_brick'
@@ -830,7 +1085,7 @@ export class StructureBuilder {
       block.currY,
       block.w * 0.7,
       block.h * 0.7,
-      block.material === 'glass' ? 9 : canFracture ? 4 : 6,
+      block.material === 'glass' ? 8 : canVoronoiShatter ? 3 : 6,
       debrisKey,
       block.spec.color,
       blastDirX,
@@ -840,6 +1095,10 @@ export class StructureBuilder {
     if (block.material === 'barrel') {
       this.pendingBarrelBlasts.push({ x: block.currX, y: block.currY });
     }
+
+    const bx = block.currX;
+    const by = block.currY;
+    const bw = block.w;
 
     this.colliderToBlock.delete(block.collider.handle);
     if (block.sprite.parent === this.layer) {
@@ -852,8 +1111,11 @@ export class StructureBuilder {
       // ignore if world freed
     }
 
-    if (canFracture) {
-      this.spawnBeamFractureHalves(block, blastDirX, blastDirY);
+    // Wake all sleeping upper-story supports immediately!
+    this.wakeCascade(bx, by, bw * 0.65, 130);
+
+    if (canVoronoiShatter) {
+      this.spawnVoronoiShards(block, parentVel, parentAngVel, blastDirX, blastDirY);
     }
   }
 
@@ -867,6 +1129,8 @@ export class StructureBuilder {
   public isAllSettled(): boolean {
     for (const b of this.blocks) {
       if (b.destroyed || b.body.isFixed() || b.body.isSleeping()) continue;
+      // Ignore small already-settling Voronoi shards after 2s so round summary isn't delayed
+      if (b.isFragment && b.shardAgeSec > 1.8) continue;
       const v = b.body.linvel();
       if (Math.hypot(v.x, v.y) > 18) return false;
     }
@@ -916,5 +1180,7 @@ export class StructureBuilder {
     this.chainBonusScore = 0;
     this.activeFragmentCount = 0;
     this.fireSpreadAccum = 0;
+    this.comboCount = 0;
+    this.comboTimerSec = 0;
   }
 }

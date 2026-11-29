@@ -567,9 +567,16 @@ export class Arsenal {
         if (block) {
           this.structures.applyThermalTick(hit.collider.handle, 34, endX, endY);
         } else {
-          const carved = this.terrain.carveCrater(endX + b.dirX * 6, endY + b.dirY * 6, 16, true, false);
+          const carved = this.terrain.carveLine(
+            endX - b.dirX * 4,
+            endY - b.dirY * 4,
+            endX + b.dirX * 30,
+            endY + b.dirY * 30,
+            24,
+            true,
+          );
           if (carved > 0) {
-            this.debrisPool.spawnBurst(endX, endY, 12, 12, 2, 'debris_dirt', 0x6b4c35, -b.dirX * 140, -140, 180);
+            this.debrisPool.spawnBurst(endX, endY, 14, 14, 3, 'debris_dirt', 0x6b4c35, -b.dirX * 160, -150, 190);
           }
           this.particles.emitTrail(endX, endY, 0xf97316, 'spark');
         }
@@ -651,7 +658,7 @@ export class Arsenal {
           if (hitBlock) {
             this.structures.applyDirectHit(otherHandle, p.spec.damage, dirX, dirY, 160);
             this.particles.emitExplosion(p.currX, p.currY, 26, p.spec.accentColor);
-            if (p.piercesLeft > 0 && hitBlock.material !== 'concrete') {
+            if (p.piercesLeft > 0 && hitBlock.material !== 'concrete' && hitBlock.material !== 'metal') {
               p.piercesLeft--;
               p.body.setLinvel({ x: vel.x * 0.72, y: vel.y * 0.72 }, true);
               continue;
@@ -660,13 +667,20 @@ export class Arsenal {
             const cell = this.terrain.getCellAtWorld(p.currX + dirX * 6, p.currY + dirY * 6);
             if (cell === 3 && p.piercesLeft > 0) {
               p.piercesLeft--;
-              this.sound.playImpact('concrete', p.currX, 0.85);
+              this.sound.playImpact('metal', p.currX, 0.85);
               for (let s = 0; s < 6; s++) {
                 this.particles.emitTrail(p.currX + (Math.random() - 0.5) * 10, p.currY - Math.random() * 8, 0xfffbeb, 'spark');
               }
               continue;
             }
-            const carved = this.terrain.carveCrater(p.currX, p.currY, p.spec.craterRadius, false, false);
+            const carved = this.terrain.carveLine(
+              p.currX - dirX * 4,
+              p.currY - dirY * 4,
+              p.currX + dirX * 26,
+              p.currY + dirY * 26,
+              18,
+              false,
+            );
             if (carved > 0) {
               this.debrisPool.spawnBurst(p.currX, p.currY - 4, 18, 12, 5, 'debris_dirt', 0x6b4c35, -dirX * 120, -180, 220);
             }
@@ -687,9 +701,23 @@ export class Arsenal {
     }
   }
 
+  private buildStarBlastPolygon(cx: number, cy: number, radius: number): Array<{ x: number; y: number }> {
+    const pts: Array<{ x: number; y: number }> = [];
+    const spikes = 10;
+    for (let i = 0; i < spikes; i++) {
+      const ang = (i / spikes) * Math.PI * 2;
+      const r = i % 2 === 0 ? radius * 0.85 : radius * 0.62;
+      pts.push({ x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r * 0.82 });
+    }
+    return pts;
+  }
+
   private detonateProjectile(p: ActiveProjectile, x: number, y: number): void {
     const scale = p.isSubmunition ? 0.65 : 1.0;
     const isShockwave = p.type === 'shockwave_pulse';
+    const craterR = p.spec.craterRadius * scale;
+    const polyPts =
+      p.type === 'bunker_buster' ? this.buildStarBlastPolygon(x, y, craterR) : undefined;
 
     this.structures.applyExplosion(
       x,
@@ -697,9 +725,10 @@ export class Arsenal {
       p.spec.blastRadius * scale,
       p.spec.damage * scale,
       p.spec.blastImpulse * scale,
-      p.spec.craterRadius * scale,
+      craterR,
       false,
       p.spec.canBreakBedrock,
+      polyPts,
     );
 
     if (isShockwave) {

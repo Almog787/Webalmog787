@@ -1,4 +1,4 @@
-export type MaterialType = 'glass' | 'wood' | 'brick' | 'concrete' | 'barrel' | 'core';
+export type MaterialType = 'glass' | 'wood' | 'brick' | 'concrete' | 'metal' | 'barrel' | 'core';
 
 export interface MaterialSpec {
   type: MaterialType;
@@ -80,6 +80,18 @@ export interface TerrainBandDef {
   xEnd?: number;
 }
 
+export interface TerrainCarveDef {
+  shape?: 'circle' | 'line' | 'rect';
+  x: number;
+  y: number;
+  radius?: number;
+  x2?: number;
+  y2?: number;
+  width?: number;
+  height?: number;
+  angleDeg?: number;
+}
+
 export interface LevelDefinition {
   id: string;
   index: number;
@@ -92,8 +104,8 @@ export interface LevelDefinition {
   requireAllCores: boolean;
   ammo: Record<WeaponType, number>;
   terrainBands: TerrainBandDef[];
-  /** Optional pre-carved craters or trenches */
-  terrainCarves?: Array<{ x: number; y: number; radius: number }>;
+  /** Optional pre-carved craters, trenches, or rects */
+  terrainCarves?: TerrainCarveDef[];
   blocks: BlockDef[];
 }
 

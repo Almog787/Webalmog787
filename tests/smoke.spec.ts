@@ -8,11 +8,15 @@ declare global {
       getState: () => string;
       getTotalFrames: () => number;
       getShotsFired: () => number;
+      getVoronoiTemplateCount?: () => number;
+      isWorkerActive?: () => boolean;
     };
   }
 }
 
-test('WASM init, WebGL canvas render, 60 FPS rAF loop, and live test shot', async ({ page }) => {
+test('WASM init, WebGL canvas render, 60 FPS rAF loop, Voronoi worker prewarm, and live test shot', async ({
+  page,
+}) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
 
@@ -39,6 +43,10 @@ test('WASM init, WebGL canvas render, 60 FPS rAF loop, and live test shot', asyn
   expect(box!.width).toBeGreaterThan(0);
   expect(box!.height).toBeGreaterThan(0);
 
+  await expect
+    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getVoronoiTemplateCount?.() ?? 0))
+    .toBeGreaterThan(0);
+
   await page.getByRole('button', { name: 'Start Demolition' }).click();
   await expect
     .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getState()))
@@ -50,18 +58,32 @@ test('WASM init, WebGL canvas render, 60 FPS rAF loop, and live test shot', asyn
     .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getTotalFrames() ?? 0))
     .toBeGreaterThan(frameStart + 5);
 
+  // Aim directly into Stage 1 Conservatory structure and fire 1st shot (triggers Voronoi shattering & chain blasts)
   const targetX = box!.x + box!.width * 0.68;
-  const targetY = box!.y + box!.height * 0.42;
+  const targetY = box!.y + box!.height * 0.56;
   await page.mouse.move(targetX, targetY);
   await page.mouse.down();
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(80);
   await page.mouse.up();
 
   await expect
     .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getShotsFired() ?? 0))
     .toBeGreaterThanOrEqual(1);
 
-  await page.waitForTimeout(700);
+  // Wait for projectile impact, Voronoi shattering, and structural cascade
+  await page.waitForTimeout(1600);
+
+  // Fire 2nd shot to verify Rapier WASM world remains healthy with zero aliasing errors
+  await page.mouse.move(targetX, box!.y + box!.height * 0.50);
+  await page.mouse.down();
+  await page.waitForTimeout(80);
+  await page.mouse.up();
+
+  await expect
+    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getShotsFired() ?? 0))
+    .toBeGreaterThanOrEqual(2);
+
+  await page.waitForTimeout(1200);
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);

@@ -14,6 +14,7 @@ export class CameraEffects {
   public readonly sceneContainer: Container;
   public readonly worldLayer: Container;
   public readonly vfxLayer: Container;
+  public readonly hudWorldLayer: Container;
 
   private readonly bloomFilter: BloomFilter;
   private readonly shockwaves: ActiveShockwave[] = [];
@@ -31,9 +32,11 @@ export class CameraEffects {
     this.sceneContainer = new Container();
     this.worldLayer = new Container();
     this.vfxLayer = new Container();
+    this.hudWorldLayer = new Container();
 
     this.sceneContainer.addChild(this.worldLayer);
     this.sceneContainer.addChild(this.vfxLayer);
+    this.sceneContainer.addChild(this.hudWorldLayer);
 
     stage.addChild(this.backgroundLayer);
     stage.addChild(this.sceneContainer);

@@ -35,7 +35,9 @@ import type {
 } from './types/game';
 import { CameraEffects } from './vfx/CameraEffects';
 import { ParticleSystem } from './vfx/ParticleSystem';
+import { ScorePopupManager } from './vfx/ScorePopupManager';
 import { Arsenal, WEAPON_ORDER, WEAPON_SPECS } from './weapons/Arsenal';
+import { FragmentWorkerClient } from './workers/fragmentWorkerClient';
 
 const STORAGE_KEY = 'breachline_progress_v1';
 const LEVELS = rawLevels as LevelDefinition[];
@@ -184,6 +186,8 @@ class DestructionGame {
   private readonly loop: FixedLoop;
   private readonly cameraEffects: CameraEffects;
   private readonly particles: ParticleSystem;
+  private readonly popups: ScorePopupManager;
+  private readonly fragmentClient = new FragmentWorkerClient();
   private readonly debrisPool = new DebrisObjectPool(300);
 
   private readonly backdropLayerContainer = new Container();
@@ -267,6 +271,7 @@ class DestructionGame {
     this.cameraEffects = new CameraEffects(this.app.stage, this.loop);
     this.particles = new ParticleSystem(900);
     this.particles.setTextures(assets.vfxTextures, Texture.WHITE);
+    this.popups = new ScorePopupManager(this.cameraEffects.hudWorldLayer);
 
     this.cameraEffects.backgroundLayer.addChild(this.backdropLayerContainer);
     this.cameraEffects.worldLayer.addChild(this.terrainLayer);
@@ -374,6 +379,7 @@ class DestructionGame {
       this.physics.dispose();
     }
     this.particles.clear();
+    this.popups.clear();
     this.cameraEffects.reset();
 
     // Create fresh Rapier2D world + terrain + structures + pool + arsenal
@@ -400,6 +406,8 @@ class DestructionGame {
       cameraEffects: this.cameraEffects,
       sound: this.sound,
       terrain: this.terrain,
+      fragmentClient: this.fragmentClient,
+      popups: this.popups,
     });
     this.structures.buildFromLevel(level);
 
@@ -573,6 +581,7 @@ class DestructionGame {
 
   private stepVfx(dt: number): void {
     this.particles.update(dt);
+    this.popups.update(dt);
     this.cameraEffects.update(dt);
 
     if (this.barrelRecoilPx > 0) {
@@ -1175,6 +1184,14 @@ class DestructionGame {
   public getShotsFired(): number {
     return this.arsenal?.shotsFired ?? 0;
   }
+
+  public getVoronoiTemplateCount(): number {
+    return this.fragmentClient.getTemplateCount();
+  }
+
+  public isWorkerActive(): boolean {
+    return this.fragmentClient.isWorkerActive();
+  }
 }
 
 async function bootstrapGame(): Promise<void> {
@@ -1209,6 +1226,8 @@ async function bootstrapGame(): Promise<void> {
     getState: () => game.getState(),
     getTotalFrames: () => game.getTotalFrames(),
     getShotsFired: () => game.getShotsFired(),
+    getVoronoiTemplateCount: () => game.getVoronoiTemplateCount(),
+    isWorkerActive: () => game.isWorkerActive(),
   };
 
   void Play;

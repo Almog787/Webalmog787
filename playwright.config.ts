@@ -1,4 +1,7 @@
+import fs from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+const preinstalledShell = '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell';
 
 export default defineConfig({
   testDir: './tests',
@@ -8,6 +11,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:4173',
     headless: true,
     launchOptions: {
+      ...(fs.existsSync(preinstalledShell) ? { executablePath: preinstalledShell } : {}),
       args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'],
     },
   },

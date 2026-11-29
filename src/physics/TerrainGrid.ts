@@ -105,6 +105,8 @@ export class TerrainGrid {
   private readonly terrainBody: RAPIER.RigidBody;
   private readonly world: RAPIER.World;
   private readonly textures: Record<number, HTMLImageElement | HTMLCanvasElement | null> = {};
+  private initialSolidCells = 0;
+  private remainingSolidCells = 0;
 
   constructor(
     world: RAPIER.World,
@@ -142,12 +144,27 @@ export class TerrainGrid {
       }
     }
 
-    // Apply optional initial trenches/craters
+    // Apply optional initial trenches/craters/rectangles
     if (level.terrainCarves) {
       for (const carve of level.terrainCarves) {
-        this.carveCellsOnly(carve.x, carve.y, carve.radius, true);
+        if (carve.shape === 'line' && carve.x2 !== undefined && carve.y2 !== undefined) {
+          this.carveLineCellsOnly(carve.x, carve.y, carve.x2, carve.y2, carve.width ?? 24, true);
+        } else if (carve.shape === 'rect') {
+          const rw = carve.width ?? 48;
+          const rh = carve.height ?? 32;
+          const ang = ((carve.angleDeg ?? 0) * Math.PI) / 180;
+          const poly = this.buildRectPolygon(carve.x, carve.y, rw, rh, ang);
+          this.carvePolygonCellsOnly(poly, true);
+        } else {
+          this.carveCellsOnly(carve.x, carve.y, carve.radius ?? 48, true);
+        }
       }
     }
+
+    for (let i = 0; i < this.grid.length; i++) {
+      if ((this.grid[i] ?? 0) > 0) this.initialSolidCells++;
+    }
+    this.remainingSolidCells = this.initialSolidCells;
 
     // Initialize 128x128 chunks
     for (let cy = 0; cy < this.chunksY; cy++) {
@@ -235,6 +252,23 @@ export class TerrainGrid {
     }
   }
 
+  private buildRectPolygon(cx: number, cy: number, w: number, h: number, angleRad: number): Pt[] {
+    const hw = w * 0.5;
+    const hh = h * 0.5;
+    const c = Math.cos(angleRad);
+    const s = Math.sin(angleRad);
+    const corners: Pt[] = [
+      { x: -hw, y: -hh },
+      { x: hw, y: -hh },
+      { x: hw, y: hh },
+      { x: -hw, y: hh },
+    ];
+    return corners.map((p) => ({
+      x: cx + p.x * c - p.y * s,
+      y: cy + p.x * s + p.y * c,
+    }));
+  }
+
   private carveCellsOnly(cx: number, cy: number, radius: number, canBreakBedrock: boolean): void {
     const innerR = radius * 0.7;
     const innerRSq = innerR * innerR;
@@ -260,9 +294,74 @@ export class TerrainGrid {
     }
   }
 
+  private carveLineCellsOnly(
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    width: number,
+    canBreakBedrock: boolean,
+  ): void {
+    const halfW = width * 0.5;
+    const halfWSq = halfW * halfW;
+    const a: Pt = { x: x1, y: y1 };
+    const b: Pt = { x: x2, y: y2 };
+    const gx0 = Math.max(0, Math.floor((Math.min(x1, x2) - halfW) / CELL_SIZE));
+    const gx1 = Math.min(this.cellsW - 1, Math.ceil((Math.max(x1, x2) + halfW) / CELL_SIZE));
+    const gy0 = Math.max(0, Math.floor((Math.min(y1, y2) - halfW) / CELL_SIZE));
+    const gy1 = Math.min(this.cellsH - 1, Math.ceil((Math.max(y1, y2) + halfW) / CELL_SIZE));
+
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const wy = (gy + 0.5) * CELL_SIZE;
+      const rowOffset = gy * this.cellsW;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const wx = (gx + 0.5) * CELL_SIZE;
+        const d = pointToSegmentDist({ x: wx, y: wy }, a, b);
+        if (d * d <= halfWSq) {
+          const val = this.grid[rowOffset + gx] ?? 0;
+          if (val === 1 || val === 2 || (val === 3 && canBreakBedrock)) {
+            this.grid[rowOffset + gx] = 0;
+          }
+        }
+      }
+    }
+  }
+
+  private carvePolygonCellsOnly(poly: Pt[], canBreakBedrock: boolean): void {
+    if (poly.length < 3) return;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of poly) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const gx0 = Math.max(0, Math.floor(minX / CELL_SIZE));
+    const gx1 = Math.min(this.cellsW - 1, Math.ceil(maxX / CELL_SIZE));
+    const gy0 = Math.max(0, Math.floor(minY / CELL_SIZE));
+    const gy1 = Math.min(this.cellsH - 1, Math.ceil(maxY / CELL_SIZE));
+
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const wy = (gy + 0.5) * CELL_SIZE;
+      const rowOffset = gy * this.cellsW;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const wx = (gx + 0.5) * CELL_SIZE;
+        if (pointInPolygon({ x: wx, y: wy }, poly)) {
+          const val = this.grid[rowOffset + gx] ?? 0;
+          if (val === 1 || val === 2 || (val === 3 && canBreakBedrock)) {
+            this.grid[rowOffset + gx] = 0;
+          }
+        }
+      }
+    }
+  }
+
   /**
    * Carves crater (r < 0.7R) and paints soot ring (0.7R <= r <= R) on dirty Quadtree chunks.
-   * Returns number of dirt/clay cells destroyed.
+   * Returns number of dirt/clay/bedrock cells destroyed.
    */
   public carveCrater(
     cx: number,
@@ -337,8 +436,191 @@ export class TerrainGrid {
       if (colliderDirty) chunk.dirtyCollider = true;
     }
 
+    this.remainingSolidCells = Math.max(0, this.remainingSolidCells - carvedCells);
     this.flushDirtyChunks();
     return carvedCells;
+  }
+
+  /**
+   * QuadTree multi-shape line/trench erasure (adapted from xjxxjx1017/Destructible-Terrain-With-Phaser).
+   * Carves an oriented thick line segment (width px) with scorched edges for laser slicing & AP tunneling.
+   */
+  public carveLine(
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    width: number,
+    canBreakBedrock = false,
+  ): number {
+    const halfW = Math.max(4, width * 0.5);
+    const scorchR = halfW + 10;
+    const minX = Math.min(x1, x2) - scorchR;
+    const minY = Math.min(y1, y2) - scorchR;
+    const maxX = Math.max(x1, x2) + scorchR;
+    const maxY = Math.max(y1, y2) + scorchR;
+
+    const affected: TerrainChunk[] = [];
+    this.queryQuadtree(this.quadRoot, minX, minY, maxX, maxY, affected);
+    if (affected.length === 0) return 0;
+
+    const a: Pt = { x: x1, y: y1 };
+    const b: Pt = { x: x2, y: y2 };
+    let carvedCells = 0;
+
+    for (const chunk of affected) {
+      let chunkModified = false;
+      let colliderDirty = false;
+      const baseGx = chunk.cx * GRID_DIM;
+      const baseGy = chunk.cy * GRID_DIM;
+
+      for (let ly = 0; ly < GRID_DIM; ly++) {
+        const gy = baseGy + ly;
+        if (gy >= this.cellsH) break;
+        const wy = (gy + 0.5) * CELL_SIZE;
+        const rowOffset = gy * this.cellsW;
+
+        for (let lx = 0; lx < GRID_DIM; lx++) {
+          const gx = baseGx + lx;
+          if (gx >= this.cellsW) break;
+          const val = this.grid[rowOffset + gx] ?? 0;
+          if (val === 0) continue;
+
+          const wx = (gx + 0.5) * CELL_SIZE;
+          const dist = pointToSegmentDist({ x: wx, y: wy }, a, b);
+          if (dist > scorchR) continue;
+
+          if (dist <= halfW && (val === 1 || val === 2 || (val === 3 && canBreakBedrock))) {
+            this.grid[rowOffset + gx] = 0;
+            carvedCells++;
+            chunkModified = true;
+            colliderDirty = true;
+            continue;
+          }
+
+          const ringFactor = Math.max(0, 1 - (dist - halfW) / Math.max(1, scorchR - halfW));
+          const sootAdd = Math.round(ringFactor * 220);
+          const cellIdx = ly * GRID_DIM + lx;
+          if (sootAdd > (chunk.scorchMask[cellIdx] ?? 0)) {
+            chunk.scorchMask[cellIdx] = Math.min(245, sootAdd);
+            chunkModified = true;
+          }
+        }
+      }
+
+      if (chunkModified) chunk.dirtyTexture = true;
+      if (colliderDirty) chunk.dirtyCollider = true;
+    }
+
+    this.remainingSolidCells = Math.max(0, this.remainingSolidCells - carvedCells);
+    this.flushDirtyChunks();
+    return carvedCells;
+  }
+
+  /**
+   * QuadTree arbitrary polygon erasure with scorch rim (subterranean star-craters & breaches).
+   */
+  public carvePolygon(poly: Pt[], scorchMargin = 14, canBreakBedrock = false): number {
+    if (poly.length < 3) return 0;
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of poly) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    const affected: TerrainChunk[] = [];
+    this.queryQuadtree(
+      this.quadRoot,
+      minX - scorchMargin,
+      minY - scorchMargin,
+      maxX + scorchMargin,
+      maxY + scorchMargin,
+      affected,
+    );
+    if (affected.length === 0) return 0;
+
+    let carvedCells = 0;
+
+    for (const chunk of affected) {
+      let chunkModified = false;
+      let colliderDirty = false;
+      const baseGx = chunk.cx * GRID_DIM;
+      const baseGy = chunk.cy * GRID_DIM;
+
+      for (let ly = 0; ly < GRID_DIM; ly++) {
+        const gy = baseGy + ly;
+        if (gy >= this.cellsH) break;
+        const wy = (gy + 0.5) * CELL_SIZE;
+        if (wy < minY - scorchMargin || wy > maxY + scorchMargin) continue;
+        const rowOffset = gy * this.cellsW;
+
+        for (let lx = 0; lx < GRID_DIM; lx++) {
+          const gx = baseGx + lx;
+          if (gx >= this.cellsW) break;
+          const val = this.grid[rowOffset + gx] ?? 0;
+          if (val === 0) continue;
+
+          const wx = (gx + 0.5) * CELL_SIZE;
+          if (wx < minX - scorchMargin || wx > maxX + scorchMargin) continue;
+
+          const pt = { x: wx, y: wy };
+          if (pointInPolygon(pt, poly)) {
+            if (val === 1 || val === 2 || (val === 3 && canBreakBedrock)) {
+              this.grid[rowOffset + gx] = 0;
+              carvedCells++;
+              chunkModified = true;
+              colliderDirty = true;
+              continue;
+            }
+          }
+
+          if (scorchMargin > 0) {
+            let minEdgeDist = Infinity;
+            for (let i = 0; i < poly.length; i++) {
+              const d = pointToSegmentDist(pt, poly[i]!, poly[(i + 1) % poly.length]!);
+              if (d < minEdgeDist) minEdgeDist = d;
+            }
+            if (minEdgeDist <= scorchMargin) {
+              const sootAdd = Math.round((1 - minEdgeDist / scorchMargin) * 210);
+              const cellIdx = ly * GRID_DIM + lx;
+              if (sootAdd > (chunk.scorchMask[cellIdx] ?? 0)) {
+                chunk.scorchMask[cellIdx] = Math.min(245, sootAdd);
+                chunkModified = true;
+              }
+            }
+          }
+        }
+      }
+
+      if (chunkModified) chunk.dirtyTexture = true;
+      if (colliderDirty) chunk.dirtyCollider = true;
+    }
+
+    this.remainingSolidCells = Math.max(0, this.remainingSolidCells - carvedCells);
+    this.flushDirtyChunks();
+    return carvedCells;
+  }
+
+  public carveRect(
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+    angleRad = 0,
+    canBreakBedrock = false,
+  ): number {
+    return this.carvePolygon(this.buildRectPolygon(cx, cy, w, h, angleRad), 12, canBreakBedrock);
+  }
+
+  public getRemainingTerrainAreaRatio(): number {
+    if (this.initialSolidCells <= 0) return 0;
+    return this.remainingSolidCells / this.initialSolidCells;
   }
 
   public getCellAtWorld(wx: number, wy: number): number {

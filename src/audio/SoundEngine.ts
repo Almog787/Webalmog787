@@ -139,6 +139,8 @@ export class SoundEngine {
       if (!this.playSprite('glass', worldX, vol)) {
         this.safeZzfx([vol * 0.5, , 1800, 0.005, 0.04, 0.12, 4, 1.5, , , , , , 0.6]);
       }
+    } else if (material === 'metal') {
+      this.safeZzfx([vol * 0.45, , 920 + Math.random() * 140, 0.005, 0.08, 0.22, 1, 2.6, -2, , 220, 0.05]);
     } else if (material === 'wood') {
       if (!this.playSprite('wood', worldX, vol)) {
         this.safeZzfx([vol * 0.5, , 320, 0.01, 0.04, 0.09, 3, 1.2, -4]);
@@ -148,5 +150,11 @@ export class SoundEngine {
         this.safeZzfx([vol * 0.55, , 120, 0.01, 0.05, 0.12, 4, 1.8, -2]);
       }
     }
+  }
+
+  public playCombo(comboCount: number): void {
+    if (this.muted || comboCount < 2) return;
+    const freq = Math.min(1180, 420 + comboCount * 85);
+    this.safeZzfx([0.32, , freq, 0.01, 0.05, 0.12, 0, 1.2, 6]);
   }
 }
