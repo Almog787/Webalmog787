@@ -134,12 +134,14 @@ export interface BlockInstance {
   collider: RAPIER.Collider;
   sprite: Container;
   tileVisual: TilingSprite | null;
+  scorchOverlay: Graphics;
   crackOverlay: Graphics;
   w: number;
   h: number;
   hp: number;
   maxHp: number;
   damageStage: number;
+  scorchLevel: number;
   massScore: number;
   destroyed: boolean;
   isFragment: boolean;
@@ -244,7 +246,7 @@ export class StructureBuilder {
     spec: MaterialSpec,
     w: number,
     h: number,
-  ): { container: Container; tileVisual: TilingSprite; crackOverlay: Graphics } {
+  ): { container: Container; tileVisual: TilingSprite; scorchOverlay: Graphics; crackOverlay: Graphics } {
     const container = new Container();
 
     const texKey = `${spec.spritePrefix}_0`;
@@ -330,46 +332,108 @@ export class StructureBuilder {
     }
     container.addChild(arch);
 
+    const scorchOverlay = new Graphics();
+    container.addChild(scorchOverlay);
+
     const crackOverlay = new Graphics();
     container.addChild(crackOverlay);
 
-    return { container, tileVisual, crackOverlay };
+    return { container, tileVisual, scorchOverlay, crackOverlay };
   }
 
   private createVoronoiShardVisual(
     material: MaterialType,
     spec: MaterialSpec,
     localVertices: VoronoiPt[],
-  ): { container: Container; crackOverlay: Graphics } {
+    offsetX: number,
+    offsetY: number,
+    damageStage: number,
+    scorchLevel: number,
+  ): { container: Container; scorchOverlay: Graphics; crackOverlay: Graphics } {
     const container = new Container();
-    const poly = new Graphics();
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
     const flat: number[] = [];
     for (const p of localVertices) {
       flat.push(p.x, p.y);
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
     }
 
-    const fillAlpha = material === 'glass' ? 0.72 : 0.96;
-    const strokeColor =
-      material === 'glass' ? 0xe0f2fe : material === 'metal' ? 0x1e293b : 0x0f172a;
-    poly
-      .poly(flat)
-      .fill({ color: spec.color, alpha: fillAlpha })
-      .stroke({ width: material === 'glass' ? 1.2 : 1.5, color: strokeColor, alpha: 0.85 });
+    const boxW = Math.max(8, maxX - minX + 4);
+    const boxH = Math.max(8, maxY - minY + 4);
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
 
-    // Subtle specular bevel along first edge
+    const texStage = Math.min(spec.maxSpriteStage, Math.max(1, damageStage));
+    const texKey = `${spec.spritePrefix}_${texStage}`;
+    const tex = this.textures[texKey] ?? this.textures[`${spec.spritePrefix}_0`] ?? this.fallbackTexture;
+    const isFallback = tex === this.fallbackTexture;
+
+    const maskPoly = new Graphics();
+    maskPoly.poly(flat).fill({ color: 0xffffff });
+    container.addChild(maskPoly);
+
+    const scaleRatio = isFallback ? 1 : Math.max(0.4, Math.min(1.0, Math.min(boxW, boxH) / 36));
+    const tileShard = new TilingSprite({
+      texture: tex,
+      width: boxW,
+      height: boxH,
+      anchor: 0.5,
+      tileScale: { x: scaleRatio, y: scaleRatio },
+    });
+    tileShard.x = cx;
+    tileShard.y = cy;
+    // Align tile pattern seamlessly to where this Voronoi piece fractured out of the parent block
+    tileShard.tilePosition.x = -offsetX;
+    tileShard.tilePosition.y = -offsetY;
+    if (isFallback || material === 'metal') {
+      tileShard.tint = material === 'metal' ? 0x64748b : spec.color;
+    }
+    if (material === 'glass') {
+      tileShard.alpha = 0.78;
+    }
+    tileShard.mask = maskPoly;
+    container.addChild(tileShard);
+
+    // Beveled fracture rim & material accents clipped neatly around Voronoi silhouette
+    const edgeOverlay = new Graphics();
+    const strokeColor =
+      material === 'glass' ? 0xe0f2fe : material === 'metal' ? 0x1e293b : 0x090d16;
+    edgeOverlay.poly(flat).stroke({ width: material === 'glass' ? 1.3 : 1.7, color: strokeColor, alpha: 0.85 });
+
     if (localVertices.length >= 2) {
       const a = localVertices[0]!;
       const b = localVertices[1]!;
-      poly
-        .moveTo(a.x * 0.8, a.y * 0.8)
-        .lineTo(b.x * 0.8, b.y * 0.8)
-        .stroke({ width: 1.1, color: 0xffffff, alpha: material === 'glass' ? 0.55 : 0.25 });
+      edgeOverlay
+        .moveTo(a.x * 0.82, a.y * 0.82)
+        .lineTo(b.x * 0.82, b.y * 0.82)
+        .stroke({ width: 1.2, color: 0xffffff, alpha: material === 'glass' ? 0.65 : 0.28 });
     }
-    container.addChild(poly);
+    if (material === 'glass' && localVertices.length >= 3) {
+      edgeOverlay
+        .moveTo(cx - boxW * 0.22, cy + boxH * 0.22)
+        .lineTo(cx + boxW * 0.22, cy - boxH * 0.22)
+        .stroke({ width: 2.2, color: 0xffffff, alpha: 0.24 });
+    } else if (material === 'metal') {
+      edgeOverlay.circle(cx, cy, 1.8).fill({ color: 0xcbd5e1, alpha: 0.75 });
+    }
+    container.addChild(edgeOverlay);
+
+    const scorchOverlay = new Graphics();
+    if (scorchLevel > 0.05) {
+      scorchOverlay.poly(flat).fill({ color: 0x090d16, alpha: Math.min(0.62, scorchLevel * 0.55) });
+    }
+    container.addChild(scorchOverlay);
 
     const crackOverlay = new Graphics();
     container.addChild(crackOverlay);
-    return { container, crackOverlay };
+    return { container, scorchOverlay, crackOverlay };
   }
 
   private drawCracks(block: BlockInstance, stage: number): void {
@@ -400,6 +464,29 @@ export class StructureBuilder {
     }
   }
 
+  private applyBlockScorch(block: BlockInstance, amount: number, blastX: number, blastY: number): void {
+    if (block.destroyed || amount <= 0.04) return;
+    block.scorchLevel = Math.min(0.85, block.scorchLevel + amount);
+    const g = block.scorchOverlay;
+    g.clear();
+    if (block.isFragment) return;
+
+    const hw = block.w * 0.5;
+    const hh = block.h * 0.5;
+    const dx = blastX - block.currX;
+    const dy = blastY - block.currY;
+    const c = Math.cos(-block.currAngle);
+    const s = Math.sin(-block.currAngle);
+    const lx = Math.max(-hw, Math.min(hw, dx * c - dy * s));
+    const ly = Math.max(-hh, Math.min(hh, dx * s + dy * c));
+
+    g.rect(-hw, -hh, block.w, block.h).fill({ color: 0x090d16, alpha: block.scorchLevel * 0.35 });
+    g.circle(lx * 0.65, ly * 0.65, Math.max(12, Math.min(hw, hh) * 1.1)).fill({
+      color: 0x090d16,
+      alpha: Math.min(0.55, block.scorchLevel * 0.6),
+    });
+  }
+
   private spawnBlockInternal(params: {
     material: MaterialType;
     x: number;
@@ -410,6 +497,10 @@ export class StructureBuilder {
     anchored: boolean;
     isFragment: boolean;
     polygonVertices?: VoronoiPt[];
+    shardOffsetX?: number;
+    shardOffsetY?: number;
+    parentDamageStage?: number;
+    parentScorchLevel?: number;
     hpOverride?: number;
     vx?: number;
     vy?: number;
@@ -463,16 +554,27 @@ export class StructureBuilder {
 
     let container: Container;
     let tileVisual: TilingSprite | null = null;
+    let scorchOverlay: Graphics;
     let crackOverlay: Graphics;
 
     if (params.polygonVertices && params.polygonVertices.length >= 3) {
-      const shardVis = this.createVoronoiShardVisual(params.material, spec, params.polygonVertices);
+      const shardVis = this.createVoronoiShardVisual(
+        params.material,
+        spec,
+        params.polygonVertices,
+        params.shardOffsetX ?? 0,
+        params.shardOffsetY ?? 0,
+        params.parentDamageStage ?? 1,
+        params.parentScorchLevel ?? 0,
+      );
       container = shardVis.container;
+      scorchOverlay = shardVis.scorchOverlay;
       crackOverlay = shardVis.crackOverlay;
     } else {
       const boxVis = this.createBlockVisual(params.material, spec, params.w, params.h);
       container = boxVis.container;
       tileVisual = boxVis.tileVisual;
+      scorchOverlay = boxVis.scorchOverlay;
       crackOverlay = boxVis.crackOverlay;
     }
 
@@ -490,12 +592,14 @@ export class StructureBuilder {
       collider,
       sprite: container,
       tileVisual,
+      scorchOverlay,
       crackOverlay,
       w: params.w,
       h: params.h,
       hp: maxHp,
       maxHp,
       damageStage: 0,
+      scorchLevel: params.parentScorchLevel ?? 0,
       massScore,
       destroyed: false,
       isFragment: params.isFragment,
@@ -676,13 +780,19 @@ export class StructureBuilder {
       if (b.onFireSec > 0) {
         b.onFireSec -= dt;
         this.damageBlock(b, 44 * dt, true, 0, -25);
-        if (Math.random() < 0.45) {
+        if (!b.destroyed && Math.random() < 0.52) {
           this.particles.emitTrail(
             b.currX + (Math.random() - 0.5) * b.w * 0.5,
             b.currY - b.h * 0.25,
             0xf97316,
             'spark',
           );
+          if (Math.random() < 0.45) {
+            this.particles.emitTrail(b.currX, b.currY - b.h * 0.3, 0x64748b, 'smoke');
+          }
+          if (Math.random() < 0.16) {
+            this.applyBlockScorch(b, 0.08, b.currX, b.currY);
+          }
         }
         if (spreadThisTick) {
           for (const other of this.blocks) {
@@ -769,6 +879,7 @@ export class StructureBuilder {
         this.world.removeImpulseJoint(link.joint, true);
         link.blockA.body.wakeUp();
         link.blockB.body.wakeUp();
+        this.sound.playStressCreak(link.blockA.currX, Math.min(1, strain / 10));
         this.wakeCascade(link.blockA.currX, link.blockA.currY, link.blockA.w * 0.5, 110);
         this.joints.splice(i, 1);
       }
@@ -793,6 +904,7 @@ export class StructureBuilder {
     isChainReaction = false,
     canBreakBedrock = false,
     polygonCarvePts?: Array<{ x: number; y: number }>,
+    subterranean = false,
   ): void {
     this.activeDirectWeaponFrame = !isChainReaction;
 
@@ -855,19 +967,29 @@ export class StructureBuilder {
         b.onFireSec = Math.max(b.onFireSec, 2.0);
       }
 
+      if (falloff > 0.2 && !b.isFragment) {
+        this.applyBlockScorch(b, falloff * 0.48, cx, cy);
+      }
+
       if (damage > 0) {
         const matMultiplier = b.material === 'metal' && !canBreakBedrock ? 0.55 : 1.0;
         this.damageBlock(b, damage * falloff * matMultiplier, isChainReaction, nx * 240, ny * 240);
       }
     }
 
+    const intensity = Math.min(1.2, blastRadius / 130);
     this.particles.emitExplosion(cx, cy, Math.max(45, blastRadius * 0.78));
+    this.particles.emitDustCloud(cx, cy, blastRadius * 0.9, blastRadius * 0.5, 0x94a3b8);
     this.cameraEffects.triggerShockwave(cx, cy, {
       radius: Math.max(220, blastRadius * 2.2),
       amplitude: Math.min(34, 14 + blastRadius * 0.14),
     });
+    if (blastRadius >= 95) {
+      this.cameraEffects.triggerBlastFlash(Math.min(0.32, 0.12 + intensity * 0.15), subterranean ? 0xfdba74 : 0xfff7ed);
+      this.cameraEffects.triggerImpactPulse(cx, cy, Math.min(10, 4 + intensity * 5), intensity > 0.85 ? 0.08 : 0);
+    }
     this.cameraEffects.addTrauma(Math.min(0.85, 0.25 + blastRadius / 220));
-    this.sound.playExplosion(cx, Math.min(1, blastRadius / 130));
+    this.sound.playExplosion(cx, intensity, { subterranean });
   }
 
   public applyDirectHit(
@@ -994,6 +1116,10 @@ export class StructureBuilder {
         anchored: false,
         isFragment: true,
         polygonVertices: shard.localVertices,
+        shardOffsetX: shard.offsetX,
+        shardOffsetY: shard.offsetY,
+        parentDamageStage: block.damageStage,
+        parentScorchLevel: block.scorchLevel,
         hpOverride: Math.max(14, block.maxHp * shard.areaRatio * 0.8),
         vx,
         vy,
@@ -1057,6 +1183,12 @@ export class StructureBuilder {
       this.comboTimerSec = COMBO_WINDOW_SEC;
       this.lastComboX = block.currX;
       this.lastComboY = block.currY;
+
+      this.sound.playShatter(
+        block.material,
+        block.currX,
+        Math.min(1.3, Math.sqrt((block.w * block.h) / 2400)),
+      );
     }
 
     const canVoronoiShatter =
@@ -1070,8 +1202,15 @@ export class StructureBuilder {
     const parentVel = { x: rawVel.x, y: rawVel.y };
     const parentAngVel = block.body.angvel();
 
-    // Particle Curtain hides body-to-voronoi-shard swap cleanly
+    // Particle Curtain + material-specific lingering VFX hide body-to-voronoi-shard swap cleanly
     this.particles.emitParticleCurtain(block.currX, block.currY, block.w, block.h, block.spec.color);
+    if (block.material === 'glass') {
+      this.particles.emitGlassMist(block.currX, block.currY, block.w, block.h);
+    } else if (block.material === 'metal') {
+      this.particles.emitDirectionalSparks(block.currX, block.currY, blastDirX, blastDirY - 60, 10, 0xfef08a);
+    } else if (!block.isFragment) {
+      this.particles.emitDustCloud(block.currX, block.currY, block.w, block.h, 0x94a3b8);
+    }
 
     const debrisKey =
       block.material === 'core' || block.material === 'metal'

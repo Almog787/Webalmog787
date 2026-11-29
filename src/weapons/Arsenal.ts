@@ -400,9 +400,8 @@ export class Arsenal {
     const spec = WEAPON_SPECS[this.selectedWeapon];
     const speed = spec.speed * (0.35 + 0.65 * powerRatio);
     this.spawnProjectile(this.selectedWeapon, muzzleX, muzzleY, dirX * speed, dirY * speed, false);
-    this.particles.emitTrail(muzzleX, muzzleY, spec.accentColor, 'spark');
-    this.particles.emitTrail(muzzleX, muzzleY, 0x94a3b8, 'smoke');
-    this.sound.playLaunch(muzzleX);
+    this.particles.emitMuzzleBlast(muzzleX, muzzleY, dirX, dirY, spec.accentColor);
+    this.sound.playLaunch(muzzleX, this.selectedWeapon);
     this.cameraEffects.addTrauma(0.14);
     return true;
   }
@@ -566,6 +565,7 @@ export class Arsenal {
         const block = this.structures.getBlockByCollider(hit.collider.handle);
         if (block) {
           this.structures.applyThermalTick(hit.collider.handle, 34, endX, endY);
+          this.particles.emitDirectionalSparks(endX, endY, -b.dirX, -b.dirY - 0.3, 4, 0xfef08a);
         } else {
           const carved = this.terrain.carveLine(
             endX - b.dirX * 4,
@@ -578,7 +578,7 @@ export class Arsenal {
           if (carved > 0) {
             this.debrisPool.spawnBurst(endX, endY, 14, 14, 3, 'debris_dirt', 0x6b4c35, -b.dirX * 160, -150, 190);
           }
-          this.particles.emitTrail(endX, endY, 0xf97316, 'spark');
+          this.particles.emitDirectionalSparks(endX, endY, -b.dirX, -b.dirY - 0.3, 3, 0xf97316);
         }
       }
 
@@ -650,7 +650,8 @@ export class Arsenal {
           p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
           p.body.setTranslation({ x: p.currX + dirX * 14, y: p.currY + dirY * 14 }, true);
           p.collider.setSensor(true);
-          this.sound.playImpact('concrete', p.currX, 0.9);
+          this.sound.playDrillBurrow(p.currX);
+          this.particles.emitDirectionalSparks(p.currX, p.currY, -dirX, -dirY, 10, 0xc4b5fd);
           break;
         }
 
@@ -668,9 +669,7 @@ export class Arsenal {
             if (cell === 3 && p.piercesLeft > 0) {
               p.piercesLeft--;
               this.sound.playImpact('metal', p.currX, 0.85);
-              for (let s = 0; s < 6; s++) {
-                this.particles.emitTrail(p.currX + (Math.random() - 0.5) * 10, p.currY - Math.random() * 8, 0xfffbeb, 'spark');
-              }
+              this.particles.emitDirectionalSparks(p.currX, p.currY, -dirX, -dirY - 0.5, 10, 0xfffbeb);
               continue;
             }
             const carved = this.terrain.carveLine(
@@ -729,10 +728,14 @@ export class Arsenal {
       false,
       p.spec.canBreakBedrock,
       polyPts,
+      p.type === 'bunker_buster',
     );
 
     if (isShockwave) {
+      this.sound.playShockwavePulse(x);
       this.cameraEffects.triggerHitstop(40);
+      this.cameraEffects.triggerBlastFlash(0.36, 0xccfbf1);
+      this.cameraEffects.triggerImpactPulse(x, y, 12, 0.14);
       this.cameraEffects.triggerShockwave(x, y, {
         radius: 420,
         amplitude: 38,
