@@ -643,7 +643,7 @@ export class TerrainGrid {
     }
   }
 
-  private drawStrataPattern(ctx: CanvasRenderingContext2D, density: 1 | 2 | 3): void {
+  private drawStrataPattern(ctx: CanvasRenderingContext2D, density: 1 | 2 | 3, worldYOffset = 0): void {
     const texImg = this.textures[density];
     if (texImg) {
       const pattern = ctx.createPattern(texImg, 'repeat');
@@ -657,14 +657,35 @@ export class TerrainGrid {
     }
 
     if (density === 1) {
-      ctx.fillStyle = '#6f4e34';
+      ctx.fillStyle = '#755436';
       ctx.fillRect(0, 0, CHUNK_SIZE, CHUNK_SIZE);
+      ctx.fillStyle = 'rgba(42, 28, 16, 0.11)';
+      for (let y = 0; y < CHUNK_SIZE; y += 2) {
+        const wy = worldYOffset + y;
+        if (Math.floor(wy / 18) % 2 === 0 && wy % 18 < 3) {
+          ctx.fillRect(0, y, CHUNK_SIZE, 2);
+        }
+      }
     } else if (density === 2) {
-      ctx.fillStyle = '#583f31';
+      ctx.fillStyle = '#5a4031';
       ctx.fillRect(0, 0, CHUNK_SIZE, CHUNK_SIZE);
+      ctx.fillStyle = 'rgba(28, 16, 10, 0.14)';
+      for (let y = 0; y < CHUNK_SIZE; y += 2) {
+        const wy = worldYOffset + y;
+        if (wy % 16 < 2) {
+          ctx.fillRect(0, y, CHUNK_SIZE, 2);
+        }
+      }
     } else {
-      ctx.fillStyle = '#333b48';
+      ctx.fillStyle = '#384457';
       ctx.fillRect(0, 0, CHUNK_SIZE, CHUNK_SIZE);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+      for (let y = 0; y < CHUNK_SIZE; y += 2) {
+        const wy = worldYOffset + y;
+        if (wy % 24 < 3) {
+          ctx.fillRect(0, y, CHUNK_SIZE, 2);
+        }
+      }
     }
   }
 
@@ -695,7 +716,7 @@ export class TerrainGrid {
     ctx.clip('evenodd');
 
     // 2. Base Soil layer
-    this.drawStrataPattern(ctx, 1);
+    this.drawStrataPattern(ctx, 1, chunk.worldY);
 
     // 3. Smooth Clay sub-layer clipped to clay/bedrock contours
     const clayLoops = this.extractChunkContours(chunk, (d) => d >= 2);
@@ -711,7 +732,7 @@ export class TerrainGrid {
         ctx.closePath();
       }
       ctx.clip('evenodd');
-      this.drawStrataPattern(ctx, 2);
+      this.drawStrataPattern(ctx, 2, chunk.worldY);
 
       // Subtle clay sedimentary striations
       ctx.fillStyle = 'rgba(28, 16, 10, 0.14)';
@@ -735,11 +756,11 @@ export class TerrainGrid {
         ctx.closePath();
       }
       ctx.clip('evenodd');
-      this.drawStrataPattern(ctx, 3);
+      this.drawStrataPattern(ctx, 3, chunk.worldY);
 
-      // Rock fracture lines & crystalline specular flecks
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
-      ctx.lineWidth = 1.5;
+      // Rock fracture lines & crystalline PBR quartz specular flecks
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.52)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       for (let x = 12; x < CHUNK_SIZE; x += 28) {
         const y0 = ((chunk.cx * 19 + x) % 22) + 4;
@@ -749,28 +770,47 @@ export class TerrainGrid {
       }
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      // Sunlit fracture edge bevels
+      ctx.strokeStyle = 'rgba(254, 215, 170, 0.16)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      for (let x = 11; x < CHUNK_SIZE; x += 28) {
+        const y0 = ((chunk.cx * 19 + x) % 22) + 3;
+        ctx.moveTo(x, y0);
+        ctx.lineTo(x + 14, y0 + 26);
+      }
+      ctx.stroke();
+
+      // Stroke ONLY true interior rock edges (never shared chunk seams!)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.30)';
       ctx.lineWidth = 2;
       for (const loop of bedrockLoops) {
         if (loop.length < 3) continue;
         ctx.beginPath();
-        ctx.moveTo(loop[0]!.x, loop[0]!.y);
-        for (let i = 1; i < loop.length; i++) {
-          ctx.lineTo(loop[i]!.x, loop[i]!.y);
+        for (let i = 0; i < loop.length; i++) {
+          const a = loop[i]!;
+          const b = loop[(i + 1) % loop.length]!;
+          const onSharedSeam =
+            (a.x <= 1 && b.x <= 1) ||
+            (a.x >= CHUNK_SIZE - 1 && b.x >= CHUNK_SIZE - 1) ||
+            (a.y <= 1 && b.y <= 1) ||
+            (a.y >= CHUNK_SIZE - 1 && b.y >= CHUNK_SIZE - 1);
+          if (onSharedSeam) continue;
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
         }
-        ctx.closePath();
         ctx.stroke();
       }
       ctx.restore();
     }
 
     // 5. Organic geological pebbles & grain speckles inside soil/clay
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       const seed = chunk.cx * 97 + chunk.cy * 53 + i * 31;
       const px = (seed * 17) % CHUNK_SIZE;
       const py = (seed * 29) % CHUNK_SIZE;
       const r = 1.2 + (seed % 3) * 0.7;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 235, 210, 0.08)' : 'rgba(15, 10, 6, 0.16)';
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(254, 224, 182, 0.13)' : 'rgba(15, 10, 6, 0.18)';
       ctx.beginPath();
       ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fill();
@@ -811,21 +851,28 @@ export class TerrainGrid {
       }
     }
 
-    // 7. Smooth inner rim bevel shadow & top grass turf tufts along exposed top contours
-    ctx.strokeStyle = 'rgba(8, 10, 14, 0.38)';
+    // 7. Smooth inner rim bevel shadow ONLY along true air-facing edges (eliminates 128px chunk grid seams!)
+    ctx.strokeStyle = 'rgba(8, 10, 14, 0.42)';
     ctx.lineWidth = 4;
     for (const loop of loops) {
       if (loop.length < 3) continue;
       ctx.beginPath();
-      ctx.moveTo(loop[0]!.x, loop[0]!.y);
-      for (let i = 1; i < loop.length; i++) {
-        ctx.lineTo(loop[i]!.x, loop[i]!.y);
+      for (let i = 0; i < loop.length; i++) {
+        const a = loop[i]!;
+        const b = loop[(i + 1) % loop.length]!;
+        const onSharedSeam =
+          (a.x <= 1 && b.x <= 1) ||
+          (a.x >= CHUNK_SIZE - 1 && b.x >= CHUNK_SIZE - 1) ||
+          (a.y <= 1 && b.y <= 1) ||
+          (a.y >= CHUNK_SIZE - 1 && b.y >= CHUNK_SIZE - 1);
+        if (onSharedSeam) continue;
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
       }
-      ctx.closePath();
       ctx.stroke();
     }
 
-    // Top turf & grass blades only where top soil faces air and isn't scorched
+    // Exposed sunset highlight along top rock/turf edge + grass blades
     for (let lx = 0; lx < GRID_DIM; lx++) {
       const gx = baseGx + lx;
       if (gx >= this.cellsW) break;
@@ -841,13 +888,17 @@ export class TerrainGrid {
 
         const px = lx * CELL_SIZE;
         const py = ly * CELL_SIZE;
-        ctx.fillStyle = '#4e833d';
+        ctx.fillStyle = '#538a40';
         ctx.beginPath();
-        ctx.ellipse(px + 2, py + 1.8, 3.6, 2.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(px + 2, py + 1.8, 3.8, 2.6, 0, 0, Math.PI * 2);
         ctx.fill();
 
+        // Warm sunset grazing rim on top turf ridge
+        ctx.fillStyle = 'rgba(253, 224, 171, 0.28)';
+        ctx.fillRect(px, py, CELL_SIZE, 1.4);
+
         if ((gx & 1) === 0) {
-          ctx.strokeStyle = '#6ba854';
+          ctx.strokeStyle = '#7bb85d';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.moveTo(px + 1, py + 2);

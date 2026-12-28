@@ -1,6 +1,7 @@
 import { Container, type Filter, Graphics } from 'pixi.js';
 import { BloomFilter, RGBSplitFilter, ShockwaveFilter, ZoomBlurFilter } from 'pixi-filters';
 import { FixedLoop } from '../core/FixedLoop';
+import { CinematicPostProcess } from './CinematicPostProcess';
 
 interface ActiveShockwave {
   filter: ShockwaveFilter;
@@ -10,6 +11,7 @@ interface ActiveShockwave {
 }
 
 export class CameraEffects {
+  public readonly rootComposite: Container;
   public readonly backgroundLayer: Container;
   public readonly sceneContainer: Container;
   public readonly worldLayer: Container;
@@ -19,9 +21,11 @@ export class CameraEffects {
   private readonly bloomFilter: BloomFilter;
   private readonly rgbSplitFilter: RGBSplitFilter;
   private readonly zoomBlurFilter: ZoomBlurFilter;
+  private readonly postProcess: CinematicPostProcess;
   private readonly flashOverlay: Graphics;
   private readonly shockwaves: ActiveShockwave[] = [];
   private readonly loop: FixedLoop;
+  private onBlastEnv?: (worldX: number, worldY: number, intensity: number) => void;
 
   private trauma = 0;
   private timeAccum = 0;
@@ -35,6 +39,7 @@ export class CameraEffects {
 
   constructor(stage: Container, loop: FixedLoop) {
     this.loop = loop;
+    this.rootComposite = new Container();
     this.backgroundLayer = new Container();
     this.sceneContainer = new Container();
     this.worldLayer = new Container();
@@ -50,12 +55,17 @@ export class CameraEffects {
     this.flashOverlay.alpha = 0;
     this.flashOverlay.visible = false;
 
-    stage.addChild(this.backgroundLayer);
-    stage.addChild(this.sceneContainer);
-    stage.addChild(this.flashOverlay);
+    this.rootComposite.addChild(this.backgroundLayer);
+    this.rootComposite.addChild(this.sceneContainer);
+    this.rootComposite.addChild(this.flashOverlay);
+    stage.addChild(this.rootComposite);
+
+    // ACES filmic tone mapping, warm/cool split-toning color grading, vignette & subtle grain
+    this.postProcess = new CinematicPostProcess();
+    this.rootComposite.filters = [this.postProcess.filter];
 
     // Isolate Bloom strictly to VFX particles/beams while Shockwave, RGBSplit, and ZoomBlur ripple sceneContainer on blasts
-    this.bloomFilter = new BloomFilter({ strength: 1.65, quality: 3 });
+    this.bloomFilter = new BloomFilter({ strength: 1.75, quality: 3 });
     this.vfxLayer.filters = [this.bloomFilter];
 
     this.rgbSplitFilter = new RGBSplitFilter({
@@ -86,11 +96,16 @@ export class CameraEffects {
     this.loop.triggerHitstop(ms);
   }
 
+  public setBlastEnvCallback(cb: (worldX: number, worldY: number, intensity: number) => void): void {
+    this.onBlastEnv = cb;
+  }
+
   public triggerBlastFlash(intensity: number, color = 0xfff7ed): void {
     this.flashAlpha = Math.max(this.flashAlpha, Math.min(0.42, intensity));
     this.flashColor = color;
     this.flashOverlay.tint = color;
     this.flashOverlay.visible = this.flashAlpha > 0.01;
+    this.postProcess.addExposurePunch(intensity * 0.85);
   }
 
   public triggerImpactPulse(worldX: number, worldY: number, chromaticPx: number, zoomStrength = 0): void {
@@ -101,6 +116,7 @@ export class CameraEffects {
       this.zoomBlurStrength = Math.max(this.zoomBlurStrength, Math.min(0.18, zoomStrength));
       this.zoomBlurFilter.center = { x: screenX, y: screenY };
     }
+    this.onBlastEnv?.(worldX, worldY, Math.min(1.25, chromaticPx / 8 + zoomStrength * 3));
     this.syncSceneFilters();
   }
 
@@ -139,6 +155,7 @@ export class CameraEffects {
 
   public update(dt: number): void {
     this.timeAccum += dt;
+    this.postProcess.update(dt);
 
     if (this.trauma > 0) {
       this.trauma = Math.max(0, this.trauma - dt * 1.85);

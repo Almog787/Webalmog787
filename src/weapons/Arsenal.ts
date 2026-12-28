@@ -9,6 +9,7 @@ import type { ParticleSystem } from '../vfx/ParticleSystem';
 import { GRAVITY_PX_S2, type PhysicsWorld } from '../physics/PhysicsWorld';
 import type { StructureBuilder } from '../physics/StructureBuilder';
 import type { TerrainGrid } from '../physics/TerrainGrid';
+import { type AircraftState, computeOrdnanceVelocity } from '../plane/flightPhysics';
 
 export const WEAPON_SPECS: Record<WeaponType, WeaponSpec> = {
   ap_shell: {
@@ -172,6 +173,7 @@ export class Arsenal {
   private readonly cameraEffects: CameraEffects;
   private readonly sound: SoundEngine;
   private readonly onLaunch?: () => void;
+  private readonly onProjectilePass?: (worldX: number, worldY: number) => void;
 
   private readonly projectiles: ActiveProjectile[] = [];
   private readonly beams: ActiveBeam[] = [];
@@ -200,6 +202,7 @@ export class Arsenal {
     cameraEffects: CameraEffects;
     sound: SoundEngine;
     onLaunch?: () => void;
+    onProjectilePass?: (worldX: number, worldY: number) => void;
   }) {
     this.physics = deps.physics;
     this.worldLayer = deps.worldLayer;
@@ -211,6 +214,7 @@ export class Arsenal {
     this.cameraEffects = deps.cameraEffects;
     this.sound = deps.sound;
     this.onLaunch = deps.onLaunch;
+    this.onProjectilePass = deps.onProjectilePass;
 
     this.aimGraphic = new Graphics();
     this.vfxLayer.addChild(this.aimGraphic);
@@ -362,6 +366,130 @@ export class Arsenal {
     this.aimGraphic.clear();
   }
 
+  public drawCcipSightline(plane: AircraftState): void {
+    this.aimGraphic.clear();
+    if (plane.crashed) return;
+    const spec = WEAPON_SPECS[this.selectedWeapon];
+    const remaining = this.ammo[this.selectedWeapon] ?? 0;
+    if (remaining <= 0) return;
+
+    const dirX = Math.cos(plane.angleRad);
+    const dirY = Math.sin(plane.angleRad);
+    const muzzleX = plane.x + dirX * 36;
+    const muzzleY = plane.y + dirY * 36;
+
+    if (this.selectedWeapon === 'thermal_laser') {
+      const hit = this.physics.castRay(muzzleX, muzzleY, dirX, dirY, 1400);
+      const dist = hit ? hit.timeOfImpact : 1200;
+      const ex = muzzleX + dirX * dist;
+      const ey = muzzleY + dirY * dist;
+      this.aimGraphic.moveTo(muzzleX, muzzleY).lineTo(ex, ey)
+        .stroke({ width: 1.6, color: spec.accentColor, alpha: 0.45 });
+      if (hit) this.drawReticle(ex, ey, spec.accentColor);
+      return;
+    }
+
+    const launch = computeOrdnanceVelocity(plane, spec.speed * 0.92, this.selectedWeapon);
+    const g = GRAVITY_PX_S2 * spec.gravityScale;
+    let prevX = muzzleX;
+    let prevY = muzzleY;
+    let impactX: number | null = null;
+    let impactY: number | null = null;
+
+    for (let i = 1; i <= 36; i++) {
+      const t = i * 0.04;
+      const px = muzzleX + launch.vx * t;
+      const py = muzzleY + launch.vy * t + 0.5 * g * t * t;
+      if (px < 0 || px > this.terrain.worldWidth || py > this.terrain.worldHeight) break;
+
+      const segDx = px - prevX;
+      const segDy = py - prevY;
+      const segLen = Math.hypot(segDx, segDy);
+      if (segLen > 1) {
+        const hit = this.physics.castRay(prevX, prevY, segDx / segLen, segDy / segLen, segLen);
+        if (hit) {
+          impactX = prevX + (segDx / segLen) * hit.timeOfImpact;
+          impactY = prevY + (segDy / segLen) * hit.timeOfImpact;
+          break;
+        }
+      }
+      if (this.terrain.getCellAtWorld(px, py) > 0) {
+        impactX = px;
+        impactY = py;
+        break;
+      }
+
+      if (i <= 24 && i % 2 === 0) {
+        const alpha = Math.max(0.28, 0.92 - i * 0.028);
+        this.aimGraphic
+          .circle(px, py, 3.2)
+          .fill({ color: spec.accentColor, alpha })
+          .stroke({ width: 1.2, color: 0x0f172a, alpha: alpha * 0.85 });
+      }
+      prevX = px;
+      prevY = py;
+    }
+
+    if (impactX !== null && impactY !== null) {
+      this.drawReticle(impactX, impactY, spec.accentColor);
+    }
+  }
+
+  public fireFromAircraft(plane: AircraftState): boolean {
+    if (plane.crashed) return false;
+    if (this.hasSplittableCluster()) {
+      return this.triggerClusterSplit();
+    }
+
+    const count = this.ammo[this.selectedWeapon] ?? 0;
+    if (count <= 0) return false;
+
+    this.ammo[this.selectedWeapon] = count - 1;
+    this.shotsFired++;
+
+    const dirX = Math.cos(plane.angleRad);
+    const dirY = Math.sin(plane.angleRad);
+    const isBomb =
+      this.selectedWeapon === 'he_mortar' ||
+      this.selectedWeapon === 'cluster_bomb' ||
+      this.selectedWeapon === 'bunker_buster';
+    const muzzleX = isBomb ? plane.x : plane.x + dirX * 36;
+    const muzzleY = isBomb ? plane.y + 14 : plane.y + dirY * 36;
+
+    this.onLaunch?.();
+
+    if (this.selectedWeapon === 'thermal_laser') {
+      const graphic = new Graphics();
+      this.vfxLayer.addChild(graphic);
+      this.beams.push({
+        originX: muzzleX,
+        originY: muzzleY,
+        dirX,
+        dirY,
+        remainingSec: 0.48,
+        tickAccum: 0,
+        graphic,
+      });
+      this.sound.playLaser(muzzleX);
+      this.cameraEffects.addTrauma(0.18);
+      return true;
+    }
+
+    const spec = WEAPON_SPECS[this.selectedWeapon];
+    const launch = computeOrdnanceVelocity(plane, spec.speed * 0.92, this.selectedWeapon);
+    this.spawnProjectile(this.selectedWeapon, muzzleX, muzzleY, launch.vx, launch.vy, false);
+    this.particles.emitMuzzleBlast(
+      muzzleX,
+      muzzleY,
+      Math.cos(launch.launchAngle),
+      Math.sin(launch.launchAngle),
+      spec.accentColor,
+    );
+    this.sound.playLaunch(muzzleX, this.selectedWeapon);
+    this.cameraEffects.addTrauma(0.12);
+    return true;
+  }
+
   public fireWeapon(launcherX: number, launcherY: number, angleRad: number, powerRatio: number): boolean {
     if (this.hasSplittableCluster()) {
       return this.triggerClusterSplit();
@@ -497,11 +625,12 @@ export class Arsenal {
     graphic.y = y;
     graphic.rotation = angle;
 
-    let motionBlur: MotionBlurFilter | undefined;
-    if (type === 'ap_shell') {
-      motionBlur = new MotionBlurFilter({ velocity: { x: vx * 0.025, y: vy * 0.025 }, kernelSize: 5 });
-      graphic.filters = [motionBlur];
-    }
+    const blurFactor = type === 'ap_shell' ? 0.028 : 0.018;
+    const motionBlur = new MotionBlurFilter({
+      velocity: { x: vx * blurFactor, y: vy * blurFactor },
+      kernelSize: type === 'ap_shell' ? 7 : 5,
+    });
+    graphic.filters = [motionBlur];
 
     this.worldLayer.addChild(graphic);
 
@@ -619,8 +748,19 @@ export class Arsenal {
         continue;
       }
 
+      this.onProjectilePass?.(p.currX, p.currY);
+
       if (p.motionBlur) {
-        p.motionBlur.velocity = { x: velNow.x * 0.025, y: velNow.y * 0.025 };
+        const speedMag = Math.hypot(velNow.x, velNow.y);
+        if (speedMag > 110) {
+          const factor = p.type === 'ap_shell' ? 0.028 : 0.018;
+          p.motionBlur.velocity = {
+            x: Math.max(-28, Math.min(28, velNow.x * factor)),
+            y: Math.max(-28, Math.min(28, velNow.y * factor)),
+          };
+        } else {
+          p.motionBlur.velocity = { x: 0, y: 0 };
+        }
       }
 
       if (Math.random() < 0.78) {

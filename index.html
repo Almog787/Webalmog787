@@ -6,15 +6,15 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <title>Breachline — 2D Realistic Destruction Engine</title>
+    <title>Breachline 3D — Procedural City Strike Simulator</title>
     <meta
       name="description"
-      content="2D realistic structural demolition and destructible terrain physics game powered by PixiJS v8, Rapier2D WASM, and Earcut."
+      content="3D fighter jet simulator in a regenerating procedural world with hydraulic erosion mountains, Gerstner wave ocean, atmospheric scattering, volumetric clouds, HDR post-processing, and destructible coastal cities."
     />
-    <meta property="og:title" content="Breachline — 2D Realistic Destruction Engine" />
+    <meta property="og:title" content="Breachline 3D — Procedural City Strike Simulator" />
     <meta
       property="og:description"
-      content="2D realistic structural demolition and destructible terrain physics game powered by PixiJS v8, Rapier2D WASM, and Earcut."
+      content="3D fighter jet simulator in a regenerating procedural world with hydraulic erosion mountains, Gerstner wave ocean, atmospheric scattering, volumetric clouds, HDR post-processing, and destructible coastal cities."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,174 +25,261 @@
     <link rel="stylesheet" href="/src/index.css" />
   </head>
   <body class="bg-[#0b111a] text-slate-100 antialiased">
-    <!-- Full-viewport PixiJS v8 Canvas Host (touch-none prevents mobile browser scroll/zoom) -->
+    <!-- Full-viewport Three.js WebGL Canvas Host -->
     <div id="canvas-host" class="fixed inset-0 z-0 touch-none"></div>
 
-    <!-- Interactive HUD & State Machine Overlay -->
+    <!-- Subtle In-Cloud Volumetric Mist Vignette (zero backdrop-filter over WebGL) -->
+    <div
+      id="cloud-mist"
+      class="pointer-events-none fixed inset-0 z-[5] bg-[radial-gradient(circle_at_center,rgba(232,238,246,0.12)_0%,rgba(232,238,246,0.68)_100%)] opacity-0 transition-opacity duration-300"
+    ></div>
+
+    <!-- Unobstructed Center Viewport HUD Overlay (no backdrop-filter over WebGL) -->
     <div
       id="ui-root"
-      class="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-4"
+      class="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-3.5"
     >
-      <!-- Top HUD Bar (compact single-row on desktop and mobile) -->
+      <!-- Top Minimal Flight Telemetry Bar -->
       <header
         id="hud-top"
-        class="pointer-events-auto hidden items-center justify-between gap-2 sm:gap-5 rounded-xl border border-slate-700/60 bg-slate-900/85 px-3 py-1.5 sm:px-5 sm:py-2 backdrop-blur-md"
+        class="pointer-events-auto hidden items-center justify-between gap-2 sm:gap-4 rounded-xl border border-slate-700/80 bg-[#0d1522]/90 px-2.5 py-1.5 sm:px-4 sm:py-2"
       >
-        <div class="flex min-w-0 items-center gap-2 sm:gap-5">
-          <div class="flex min-w-0 items-baseline gap-2">
+        <div class="flex min-w-0 items-center gap-2 sm:gap-3.5">
+          <div class="flex min-w-0 items-baseline gap-1.5 sm:gap-2">
             <h1
               id="hud-stage-name"
-              class="font-display truncate text-base sm:text-xl font-bold tracking-wide text-slate-100"
+              class="font-display max-w-[106px] sm:max-w-none truncate text-sm sm:text-xl font-bold tracking-wide text-white"
             >
-              Stage 1
+              Nova Haven
             </h1>
+            <span
+              id="hud-seed-badge"
+              class="hidden sm:inline font-mono-tabular text-xs font-medium text-slate-400 whitespace-nowrap"
+            >
+              #10420
+            </span>
             <span class="hidden sm:inline text-slate-600" aria-hidden="true">/</span>
             <span
               id="hud-destruction-text"
               class="font-mono-tabular text-xs sm:text-sm font-semibold text-amber-400 whitespace-nowrap"
             >
-              0% / 80%
+              0%
             </span>
           </div>
 
-          <div class="hidden md:flex items-center gap-2.5">
-            <div class="h-2.5 w-32 overflow-hidden rounded-full bg-slate-800">
-              <div
-                id="hud-destruction-bar"
-                class="h-full w-0 bg-amber-500 transition-[width] duration-150"
-              ></div>
+          <div class="hidden lg:flex items-center gap-2">
+            <div class="h-2 w-24 overflow-hidden rounded-full bg-slate-800">
+              <div id="hud-destruction-bar" class="h-full w-0 bg-amber-500"></div>
             </div>
             <span id="hud-cores-text" class="font-mono-tabular text-xs text-cyan-300 whitespace-nowrap">
-              Cores: 0/0
+              Cores 0/0
             </span>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2.5 border-l border-slate-700/80 pl-3 text-xs font-mono-tabular">
+            <span id="hud-alt-text" class="text-sky-300 whitespace-nowrap">ALT 68m</span>
+            <span id="hud-spd-text" class="text-amber-300 whitespace-nowrap">SPD 187kt</span>
+            <span id="hud-hull-text" class="text-emerald-300 whitespace-nowrap">HULL 100%</span>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-5 shrink-0">
-          <div class="flex items-center gap-2 text-xs sm:text-sm">
-            <span class="hidden sm:inline text-slate-400 whitespace-nowrap">Score</span>
-            <span id="hud-score-text" class="font-mono-tabular text-sm sm:text-base font-bold text-white whitespace-nowrap">
+        <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div class="flex items-center gap-1.5 text-xs sm:text-sm">
+            <span class="hidden sm:inline text-slate-400">Score</span>
+            <span id="hud-score-text" class="font-mono-tabular text-xs sm:text-base font-bold text-white whitespace-nowrap">
               0
             </span>
-            <span id="hud-chain-text" class="hidden md:inline font-mono-tabular text-xs text-emerald-400 whitespace-nowrap">
-              Chain +0
-            </span>
           </div>
-
-          <div class="flex items-center gap-1.5 sm:gap-2">
+          <div class="flex items-center gap-1">
+            <button
+              id="btn-new-world"
+              type="button"
+              aria-label="Generate New World"
+              title="New World (N)"
+              class="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-amber-500/50 bg-slate-800/90 px-2 sm:px-3 text-xs font-semibold text-amber-300 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-amber-400 whitespace-nowrap"
+            >
+              <span id="btn-new-world-icon"></span>
+              <span class="hidden sm:inline">New World</span>
+            </button>
             <button
               id="btn-mute"
               type="button"
-              class="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 sm:px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-amber-400 whitespace-nowrap shrink-0"
               aria-label="Toggle Sound"
+              class="inline-flex h-11 min-w-[40px] sm:min-w-[44px] items-center justify-center rounded-lg border border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-amber-400"
             >
               <span id="btn-mute-icon"></span>
-              <span id="btn-mute-label" class="hidden lg:inline">Sound On</span>
             </button>
             <button
               id="btn-restart"
               type="button"
-              class="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 sm:px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-amber-400 whitespace-nowrap shrink-0"
-              aria-label="Restart Stage"
+              aria-label="Reset Current City"
+              class="hidden sm:inline-flex h-11 min-w-[44px] items-center justify-center rounded-lg border border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-amber-400"
             >
               <span id="btn-restart-icon"></span>
-              <span class="hidden md:inline">Restart</span>
             </button>
             <button
               id="btn-pause"
               type="button"
-              class="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 sm:px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-amber-400 whitespace-nowrap shrink-0"
               aria-label="Pause Game"
+              class="inline-flex h-11 min-w-[40px] sm:min-w-[44px] items-center justify-center rounded-lg border border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-amber-400"
             >
               <span id="btn-pause-icon"></span>
-              <span class="hidden md:inline">Pause</span>
             </button>
           </div>
         </div>
       </header>
 
-      <!-- Mid-screen Status / Cluster Prompt -->
-      <div id="hud-mid-banner" class="pointer-events-none flex justify-center">
+      <!-- Subtle Mid-Screen Advisory Prompts -->
+      <div class="pointer-events-none flex justify-center">
         <div
           id="cluster-hint"
-          class="hidden rounded-lg border border-amber-500/40 bg-slate-900/90 px-4 py-1.5 text-xs font-semibold text-amber-300"
+          class="hidden rounded-lg border border-rose-500/50 bg-[#0d1522]/90 px-4 py-1.5 text-xs font-semibold text-rose-300"
         >
-          Tap Screen or Press Space to Split Cluster
+          Press Space or Split to Detonate Cluster
         </div>
         <div
-          id="aim-cancel-hint"
-          class="hidden rounded-lg border border-rose-500/40 bg-slate-900/90 px-4 py-1.5 text-xs font-semibold text-rose-300"
+          id="low-alt-hint"
+          class="hidden rounded-lg border border-amber-500/50 bg-[#0d1522]/90 px-4 py-1.5 text-xs font-semibold text-amber-300"
         >
-          Release Here to Cancel Shot
+          Pull Up — Low Altitude
         </div>
       </div>
 
-      <!-- Bottom Weapon Arsenal Dock + Dedicated Touch Fire Trigger -->
-      <footer
-        id="hud-bottom"
-        class="pointer-events-auto hidden items-center justify-between gap-2 rounded-xl border border-slate-700/60 bg-slate-900/85 px-2.5 py-2 sm:px-4 backdrop-blur-md"
+      <!-- Unified Collapsible Bottom Control Dock -->
+      <div
+        id="hud-dock-wrap"
+        class="pointer-events-none hidden flex-col items-center gap-1 w-full"
       >
-        <div
-          id="weapon-bar"
-          class="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto"
-        ></div>
+        <button
+          id="btn-toggle-dock"
+          type="button"
+          class="pointer-events-auto rounded-t-lg border border-b-0 border-slate-700/80 bg-[#0d1522]/90 px-3 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+        >
+          ▾ Hide Controls
+        </button>
 
-        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div class="hidden xl:flex items-center gap-3 text-xs text-slate-300">
-            <span id="hud-aim-readout" class="font-mono-tabular whitespace-nowrap">
-              Angle 35° · Power 85%
-            </span>
-            <span class="text-slate-600" aria-hidden="true">·</span>
-            <span id="hud-fps-readout" class="font-mono-tabular text-slate-400 whitespace-nowrap">
-              60 FPS
-            </span>
+        <footer
+          id="hud-bottom"
+          class="pointer-events-auto flex w-full max-w-[960px] flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-slate-700/80 bg-[#0d1522]/92 px-2.5 py-2 sm:px-3.5"
+        >
+          <div
+            id="weapon-bar"
+            class="no-scrollbar flex min-w-0 w-full sm:w-auto flex-nowrap items-center gap-1.5 overflow-x-auto"
+          ></div>
+
+          <div class="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
+            <div class="flex items-center gap-1">
+              <button
+                id="btn-turn-left"
+                type="button"
+                aria-label="Turn Left"
+                class="inline-flex h-11 min-w-[40px] items-center justify-center rounded-lg border border-slate-600 bg-slate-800/95 px-2 text-xs font-bold text-sky-300 select-none touch-none active:bg-sky-500/30"
+              >
+                ◄
+              </button>
+              <button
+                id="btn-pitch-up"
+                type="button"
+                aria-label="Pitch Up"
+                class="inline-flex h-11 min-w-[40px] items-center justify-center rounded-lg border border-slate-600 bg-slate-800/95 px-2 text-xs font-bold text-sky-300 select-none touch-none active:bg-sky-500/30"
+              >
+                ▲
+              </button>
+              <button
+                id="btn-pitch-down"
+                type="button"
+                aria-label="Pitch Down"
+                class="inline-flex h-11 min-w-[40px] items-center justify-center rounded-lg border border-slate-600 bg-slate-800/95 px-2 text-xs font-bold text-sky-300 select-none touch-none active:bg-sky-500/30"
+              >
+                ▼
+              </button>
+              <button
+                id="btn-turn-right"
+                type="button"
+                aria-label="Turn Right"
+                class="inline-flex h-11 min-w-[40px] items-center justify-center rounded-lg border border-slate-600 bg-slate-800/95 px-2 text-xs font-bold text-sky-300 select-none touch-none active:bg-sky-500/30"
+              >
+                ►
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1">
+              <button
+                id="btn-boost"
+                type="button"
+                aria-label="Afterburner Boost"
+                class="inline-flex h-11 min-w-[48px] items-center justify-center rounded-lg border border-cyan-500/50 bg-slate-800/95 px-2.5 text-[11px] font-bold text-cyan-300 select-none touch-none active:bg-cyan-500/30 whitespace-nowrap"
+              >
+                Boost
+              </button>
+              <button
+                id="btn-cam-mode"
+                type="button"
+                aria-label="Switch Camera"
+                class="hidden sm:inline-flex h-11 min-w-[56px] items-center justify-center rounded-lg border border-slate-600 bg-slate-800/95 px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 whitespace-nowrap"
+              >
+                Chase
+              </button>
+              <button
+                id="btn-fire-touch"
+                type="button"
+                class="inline-flex h-11 min-w-[74px] items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-amber-400 active:scale-[0.97] whitespace-nowrap shrink-0"
+              >
+                <span id="btn-fire-icon"></span>
+                <span id="btn-fire-label">Fire</span>
+              </button>
+            </div>
           </div>
-          <button
-            id="btn-fire-touch"
-            type="button"
-            class="inline-flex h-11 min-w-[76px] items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-4 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-400 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white whitespace-nowrap shrink-0"
-          >
-            <span id="btn-fire-icon"></span>
-            <span id="btn-fire-label">Fire</span>
-          </button>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
 
-    <!-- TITLE_MENU Overlay (scrollable on compact mobile screens) -->
+    <!-- TITLE_MENU Overlay -->
     <section
       id="screen-title"
-      class="fixed inset-0 z-20 flex items-start sm:items-center justify-center overflow-y-auto bg-slate-950/80 p-3 sm:p-6 backdrop-blur-sm"
+      class="fixed inset-0 z-20 flex items-start sm:items-center justify-center overflow-y-auto bg-[#070b14]/42 p-3 sm:p-6"
     >
-      <div class="my-auto w-full max-w-4xl rounded-2xl border border-slate-700/70 bg-slate-900/95 p-5 sm:p-8 shadow-2xl">
+      <div class="my-auto w-full max-w-4xl rounded-2xl border border-slate-700/80 bg-[#0d1522]/90 p-5 sm:p-8 shadow-2xl">
         <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-slate-800 pb-5">
           <div>
             <p class="text-xs font-semibold tracking-wider text-amber-400">
-              2D Structural Physics &amp; Terrain Destruction
+              Regenerating 3D Fighter Jet City Strike Simulator
             </p>
             <h2 class="font-display mt-1 text-4xl sm:text-5xl font-bold tracking-tight text-white">
-              BREACHLINE
+              BREACHLINE 3D
             </h2>
             <p class="mt-2 max-w-xl text-xs sm:text-sm leading-relaxed text-slate-300">
-              Demolish multi-material buildings over deformable soil, compacted clay, and bedrock.
-              Drag anywhere to aim &amp; release to fire (or use the Fire button), and trigger chain collapses.
+              Every launch generates a new hydraulically eroded mountain world, Gerstner wave ocean,
+              layered volumetric clouds, and a fully destructible coastal city of skyscrapers, fuel depots, bridges, and vehicles.
+            </p>
+            <p id="title-city-preview" class="font-mono-tabular mt-2 text-xs text-cyan-300">
+              Nova Haven · Generating...
             </p>
           </div>
-          <button
-            id="btn-start-game"
-            type="button"
-            class="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-white whitespace-nowrap shrink-0"
-          >
-            Start Demolition
-          </button>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button
+              id="btn-title-new-world"
+              type="button"
+              class="inline-flex h-12 items-center justify-center rounded-xl border border-slate-600 bg-slate-800 px-4 text-sm font-semibold text-slate-100 transition-colors hover:bg-slate-700 whitespace-nowrap"
+            >
+              New Seed
+            </button>
+            <button
+              id="btn-start-game"
+              type="button"
+              class="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-white whitespace-nowrap"
+            >
+              Start 3D Flight
+            </button>
+          </div>
         </div>
 
         <div class="mt-5">
           <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <h3 class="text-sm font-semibold text-slate-200">Select Demolition Stage</h3>
-            <span class="text-xs text-slate-400">Drag on arena to aim · Tap weapon bar or keys 1–6 · Tap mid-air to split cluster</span>
+            <h3 class="text-sm font-semibold text-slate-200">Atmospheric Lighting Mood</h3>
+            <span class="text-xs text-slate-400">W/S Pitch · A/D Turn · Shift Boost · Space Fire · N New World · B Resupply · C Cam</span>
           </div>
-          <div id="level-grid" class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3"></div>
+          <div id="mood-grid" class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4"></div>
         </div>
       </div>
     </section>
@@ -200,32 +287,32 @@
     <!-- PAUSED Overlay -->
     <section
       id="screen-pause"
-      class="fixed inset-0 z-30 hidden items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-30 hidden items-center justify-center overflow-y-auto bg-[#070b14]/75 p-4"
     >
-      <div class="w-full max-w-md rounded-2xl border border-slate-700/70 bg-slate-900 p-6 sm:p-7 shadow-2xl">
-        <h2 class="font-display text-3xl font-bold text-white">Demolition Paused</h2>
-        <p class="mt-1 text-sm text-slate-400">Simulation frozen. Choose an action below.</p>
+      <div class="w-full max-w-md rounded-2xl border border-slate-700/80 bg-[#0d1522] p-6 sm:p-7 shadow-2xl">
+        <h2 class="font-display text-3xl font-bold text-white">Flight Paused</h2>
+        <p class="mt-1 text-sm text-slate-400">3D simulation suspended. Choose an action below.</p>
         <div class="mt-6 flex flex-col gap-3">
           <button
             id="btn-resume"
             type="button"
-            class="h-12 rounded-xl bg-amber-500 px-5 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap"
+            class="h-12 rounded-xl bg-amber-500 px-5 text-sm font-bold text-slate-950 hover:bg-amber-400 whitespace-nowrap"
           >
-            Resume Stage
+            Resume Flight
           </button>
           <button
             id="btn-pause-restart"
             type="button"
-            class="h-12 rounded-xl border border-slate-700 bg-slate-800 px-5 text-sm font-semibold text-slate-100 transition-colors hover:bg-slate-700 whitespace-nowrap"
+            class="h-12 rounded-xl border border-slate-700 bg-slate-800 px-5 text-sm font-semibold text-slate-100 hover:bg-slate-700 whitespace-nowrap"
           >
-            Restart Stage
+            Reset Current City
           </button>
           <button
             id="btn-pause-menu"
             type="button"
-            class="h-12 rounded-xl border border-slate-700 bg-slate-800/50 px-5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 whitespace-nowrap"
+            class="h-12 rounded-xl border border-slate-700 bg-slate-800/50 px-5 text-sm font-medium text-slate-300 hover:bg-slate-800 whitespace-nowrap"
           >
-            Stage Select
+            World Generator Menu
           </button>
         </div>
       </div>
@@ -234,21 +321,21 @@
     <!-- ROUND_SUMMARY / GAME_OVER Overlay -->
     <section
       id="screen-summary"
-      class="fixed inset-0 z-30 hidden items-center justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-30 hidden items-center justify-center overflow-y-auto bg-[#070b14]/80 p-4"
     >
-      <div class="w-full max-w-lg rounded-2xl border border-slate-700/70 bg-slate-900 p-6 sm:p-8 shadow-2xl">
+      <div class="w-full max-w-lg rounded-2xl border border-slate-700/80 bg-[#0d1522] p-6 sm:p-8 shadow-2xl">
         <p id="summary-kicker" class="text-xs font-semibold tracking-wider text-emerald-400">
-          Stage Complete
+          City Leveled
         </p>
         <h2 id="summary-title" class="font-display mt-1 text-3xl sm:text-4xl font-bold text-white">
-          Structure Demolished
+          Sortie Complete
         </h2>
 
         <div id="summary-stars" class="mt-4 flex items-center gap-2 text-amber-400"></div>
 
         <dl class="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-sm">
           <div>
-            <dt class="text-xs text-slate-400">Destruction</dt>
+            <dt class="text-xs text-slate-400">City Destruction</dt>
             <dd id="summary-pct" class="font-mono-tabular mt-0.5 text-lg font-bold text-white">0%</dd>
           </div>
           <div>
@@ -256,8 +343,8 @@
             <dd id="summary-chain" class="font-mono-tabular mt-0.5 text-lg font-bold text-emerald-400">+0</dd>
           </div>
           <div>
-            <dt class="text-xs text-slate-400">Unused Ammo Bonus</dt>
-            <dd id="summary-ammo" class="font-mono-tabular mt-0.5 text-lg font-bold text-cyan-300">+0</dd>
+            <dt class="text-xs text-slate-400">Environment Cleared</dt>
+            <dd id="summary-ammo" class="font-mono-tabular mt-0.5 text-lg font-bold text-cyan-300">0</dd>
           </div>
           <div>
             <dt class="text-xs text-slate-400">Total Score</dt>
@@ -269,23 +356,23 @@
           <button
             id="btn-next-stage"
             type="button"
-            class="h-12 flex-1 rounded-xl bg-amber-500 px-5 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap"
+            class="h-12 flex-1 rounded-xl bg-amber-500 px-5 text-sm font-bold text-slate-950 hover:bg-amber-400 whitespace-nowrap"
           >
-            Next Stage
+            Generate New World
           </button>
           <button
             id="btn-replay-stage"
             type="button"
-            class="h-12 rounded-xl border border-slate-700 bg-slate-800 px-5 text-sm font-semibold text-slate-100 transition-colors hover:bg-slate-700 whitespace-nowrap"
+            class="h-12 rounded-xl border border-slate-700 bg-slate-800 px-5 text-sm font-semibold text-slate-100 hover:bg-slate-700 whitespace-nowrap"
           >
-            Play Again
+            Fly Same City
           </button>
           <button
             id="btn-summary-menu"
             type="button"
-            class="h-12 rounded-xl border border-slate-700 bg-slate-800/50 px-5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 whitespace-nowrap"
+            class="h-12 rounded-xl border border-slate-700 bg-slate-800/50 px-5 text-sm font-medium text-slate-300 hover:bg-slate-800 whitespace-nowrap"
           >
-            Stage Select
+            Menu
           </button>
         </div>
       </div>

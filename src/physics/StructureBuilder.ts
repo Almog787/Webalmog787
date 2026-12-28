@@ -273,62 +273,96 @@ export class StructureBuilder {
     const hw = w * 0.5;
     const hh = h * 0.5;
 
+    // PBR directional sunset key rim (upper-left warm bounce) + cool ambient shadow edge (lower-right)
     arch.moveTo(-hw + 1, hh - 1).lineTo(-hw + 1, -hh + 1).lineTo(hw - 1, -hh + 1)
-      .stroke({ width: 1.4, color: 0xffffff, alpha: material === 'glass' ? 0.55 : material === 'metal' ? 0.35 : 0.22 });
+      .stroke({
+        width: material === 'metal' || material === 'glass' ? 1.8 : 1.4,
+        color: material === 'glass' ? 0xfff7ed : 0xfed7aa,
+        alpha: material === 'glass' ? 0.65 : material === 'metal' ? 0.48 : 0.28,
+      });
     arch.moveTo(hw - 1, -hh + 1).lineTo(hw - 1, hh - 1).lineTo(-hw + 1, hh - 1)
-      .stroke({ width: 1.6, color: 0x090d16, alpha: 0.45 });
+      .stroke({ width: 1.8, color: 0x0b1526, alpha: 0.52 });
+
+    // Subtle ground/contact AO shading along lower base of every block
+    if (h >= 18) {
+      arch.rect(-hw + 1, hh - Math.min(10, h * 0.28), w - 2, Math.min(10, h * 0.28))
+        .fill({ color: 0x090d16, alpha: material === 'glass' ? 0.08 : 0.19 });
+    }
 
     if (material === 'glass') {
-      arch.rect(-hw, -hh, w, h).stroke({ width: 1.5, color: 0xe0f2fe, alpha: 0.65 });
-      const streakW = Math.min(w * 0.4, 24);
-      arch.poly([-hw + 4, hh - 2, -hw + 4 + streakW, -hh + 2, -hw + 10 + streakW, -hh + 2, -hw + 10, hh - 2])
-        .fill({ color: 0xffffff, alpha: 0.18 });
+      arch.rect(-hw, -hh, w, h).stroke({ width: 1.5, color: 0xe0f2fe, alpha: 0.72 });
+      const clampX = (x: number) => Math.max(-hw + 1.5, Math.min(hw - 1.5, x));
+      const streakW = Math.min(w * 0.48, 22);
+      // Warm sunset Fresnel reflection streak strictly inside block bounds
+      arch.poly([
+        clampX(-hw + 2.5), hh - 2,
+        clampX(-hw + 2.5 + streakW), -hh + 2,
+        clampX(-hw + 7.5 + streakW), -hh + 2,
+        clampX(-hw + 7.5), hh - 2,
+      ]).fill({ color: 0xffedd5, alpha: 0.24 });
+      if (w >= 44) {
+        arch.poly([
+          clampX(-hw + 11 + streakW), hh - 2,
+          clampX(-hw + 14 + streakW), -hh + 2,
+          clampX(-hw + 17 + streakW), -hh + 2,
+          clampX(-hw + 14 + streakW), hh - 2,
+        ]).fill({ color: 0xbae6fd, alpha: 0.20 });
+      }
       if (w >= 72) {
         for (let mx = -hw + 36; mx < hw - 18; mx += 44) {
           arch.moveTo(mx, -hh).lineTo(mx, hh).stroke({ width: 1.5, color: 0x94a3b8, alpha: 0.55 });
         }
       }
     } else if (material === 'metal') {
-      // Riveted steel girder I-beam flanges + diagonal truss bracings
-      arch.rect(-hw, -hh, w, h).stroke({ width: 1.8, color: 0x1e293b, alpha: 0.92 });
+      // Weathered brushed steel girder I-beam flanges + rivets + oxidized patina
+      arch.rect(-hw, -hh, w, h).stroke({ width: 1.8, color: 0x0f172a, alpha: 0.94 });
       if (w >= h * 1.6) {
-        // Horizontal I-beam flanges & rivets
-        arch.rect(-hw + 1, -hh + 2, w - 2, 4).fill({ color: 0x94a3b8, alpha: 0.45 });
-        arch.rect(-hw + 1, hh - 6, w - 2, 4).fill({ color: 0x0f172a, alpha: 0.45 });
+        arch.rect(-hw + 1, -hh + 2, w - 2, 4).fill({ color: 0xcbd5e1, alpha: 0.48 });
+        arch.rect(-hw + 1, -hh + 6, w - 2, 1.5).fill({ color: 0x92400e, alpha: 0.24 });
+        arch.rect(-hw + 1, hh - 6, w - 2, 4).fill({ color: 0x0f172a, alpha: 0.52 });
         for (let rx = -hw + 14; rx <= hw - 10; rx += 28) {
-          arch.circle(rx, 0, 2).fill({ color: 0xcbd5e1, alpha: 0.78 });
+          arch.circle(rx, 0, 2.2).fill({ color: 0x1e293b, alpha: 0.85 });
+          arch.circle(rx - 0.5, -0.5, 1.5).fill({ color: 0xe2e8f0, alpha: 0.85 });
         }
       } else {
-        // Vertical steel column flanges & rivets
-        arch.rect(-hw + 2, -hh + 1, 4, h - 2).fill({ color: 0x94a3b8, alpha: 0.45 });
-        arch.rect(hw - 6, -hh + 1, 4, h - 2).fill({ color: 0x0f172a, alpha: 0.45 });
+        arch.rect(-hw + 2, -hh + 1, 4, h - 2).fill({ color: 0xcbd5e1, alpha: 0.46 });
+        arch.rect(-hw + 6, -hh + 1, 1.5, h - 2).fill({ color: 0x92400e, alpha: 0.24 });
+        arch.rect(hw - 6, -hh + 1, 4, h - 2).fill({ color: 0x0f172a, alpha: 0.52 });
         for (let ry = -hh + 14; ry <= hh - 10; ry += 28) {
-          arch.circle(0, ry, 2).fill({ color: 0xcbd5e1, alpha: 0.78 });
+          arch.circle(0, ry, 2.2).fill({ color: 0x1e293b, alpha: 0.85 });
+          arch.circle(-0.5, ry - 0.5, 1.5).fill({ color: 0xe2e8f0, alpha: 0.85 });
         }
       }
+      // Diagonal brushed metal sheen
+      arch.moveTo(-hw + 4, -hh + 3).lineTo(hw - 4, -hh + 3)
+        .stroke({ width: 1.2, color: 0xfff7ed, alpha: 0.36 });
     } else if (material === 'wood') {
-      arch.rect(-hw, -hh, w, h).stroke({ width: 1.2, color: 0x451a03, alpha: 0.55 });
+      arch.rect(-hw, -hh, w, h).stroke({ width: 1.2, color: 0x451a03, alpha: 0.6 });
       if (w >= 64) {
-        arch.circle(-hw + 6, 0, 2).fill({ color: 0x1e293b, alpha: 0.75 });
-        arch.circle(hw - 6, 0, 2).fill({ color: 0x1e293b, alpha: 0.75 });
+        arch.circle(-hw + 6, 0, 2).fill({ color: 0x1e293b, alpha: 0.78 });
+        arch.circle(hw - 6, 0, 2).fill({ color: 0x1e293b, alpha: 0.78 });
       }
     } else if (material === 'concrete') {
-      arch.rect(-hw, -hh, w, h).stroke({ width: 1.5, color: 0x334155, alpha: 0.7 });
+      arch.rect(-hw, -hh, w, h).stroke({ width: 1.5, color: 0x334155, alpha: 0.78 });
+      // Weathered water-stain top drip & exposed aggregate flecks
+      arch.rect(-hw + 2, -hh + 1, w - 4, Math.min(6, h * 0.22)).fill({ color: 0xfef3c7, alpha: 0.12 });
       if (w >= 60) {
         for (let rx = -hw + 24; rx < hw - 12; rx += 48) {
-          arch.circle(rx, 0, 1.8).fill({ color: 0x1e293b, alpha: 0.65 });
+          arch.circle(rx, 0, 1.8).fill({ color: 0x1e293b, alpha: 0.7 });
         }
       }
     } else if (material === 'barrel') {
       arch.rect(-hw, -hh, w, h).stroke({ width: 1.5, color: 0x7f1d1d, alpha: 0.85 });
-      arch.rect(-hw + 1, -4, w - 2, 8).fill({ color: 0xfacc15, alpha: 0.8 });
-      arch.moveTo(-hw + 1, -hh * 0.45).lineTo(hw - 1, -hh * 0.45).stroke({ width: 2, color: 0x450a0a, alpha: 0.6 });
-      arch.moveTo(-hw + 1, hh * 0.45).lineTo(hw - 1, hh * 0.45).stroke({ width: 2, color: 0x450a0a, alpha: 0.6 });
+      arch.rect(-hw + 1, -4, w - 2, 8).fill({ color: 0xfacc15, alpha: 0.82 });
+      arch.rect(-hw + 4, -hh + 2, 5, h - 4).fill({ color: 0xfef3c7, alpha: 0.22 });
+      arch.moveTo(-hw + 1, -hh * 0.45).lineTo(hw - 1, -hh * 0.45).stroke({ width: 2, color: 0x450a0a, alpha: 0.65 });
+      arch.moveTo(-hw + 1, hh * 0.45).lineTo(hw - 1, hh * 0.45).stroke({ width: 2, color: 0x450a0a, alpha: 0.65 });
     } else if (material === 'core') {
-      arch.rect(-hw, -hh, w, h).stroke({ width: 2, color: 0x06b6d4, alpha: 0.85 });
-      arch.circle(0, 0, Math.min(hw, hh) * 0.45).stroke({ width: 2, color: 0x67e8f9, alpha: 0.9 });
+      arch.rect(-hw, -hh, w, h).stroke({ width: 2, color: 0x06b6d4, alpha: 0.9 });
+      arch.circle(0, 0, Math.min(hw, hh) * 0.45).stroke({ width: 2.2, color: 0x67e8f9, alpha: 0.95 });
+      arch.circle(-hw * 0.15, -hh * 0.15, Math.min(hw, hh) * 0.16).fill({ color: 0xe0f2fe, alpha: 0.85 });
     } else {
-      arch.rect(-hw, -hh, w, h).stroke({ width: 1.2, color: 0x451a03, alpha: 0.45 });
+      arch.rect(-hw, -hh, w, h).stroke({ width: 1.2, color: 0x451a03, alpha: 0.48 });
     }
     container.addChild(arch);
 

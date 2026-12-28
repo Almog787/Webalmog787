@@ -29,6 +29,9 @@ export class SoundEngine {
 
   // Shared procedural Web Audio noise buffer for layered booms, crunches, and shatters
   private noiseBuffer: AudioBuffer | null = null;
+  private jetGain: GainNode | null = null;
+  private jetFilter: BiquadFilterNode | null = null;
+  private jetSource: AudioBufferSourceNode | null = null;
 
   public init(audioUrls?: string[]): void {
     if (audioUrls && audioUrls.length > 0 && !this.howl) {
@@ -66,6 +69,13 @@ export class SoundEngine {
   public setMuted(muted: boolean): void {
     this.muted = muted;
     Howler.mute(muted);
+    if (muted && this.jetGain) {
+      try {
+        this.jetGain.gain.value = 0;
+      } catch {
+        // ignore closed context
+      }
+    }
   }
 
   public isMuted(): boolean {
@@ -425,5 +435,54 @@ export class SoundEngine {
     }
     const freq = Math.min(1180, 420 + comboCount * 85);
     this.safeZzfx([0.32, , freq, 0.01, 0.05, 0.12, 0, 1.2, 6]);
+  }
+
+  public updateJetEngine(throttle01: number, speed01: number, active: boolean): void {
+    if (this.muted || !this.unlocked || !active) {
+      if (this.jetGain) {
+        try {
+          this.jetGain.gain.value = 0;
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+    const ctx = this.getCtx();
+    if (!ctx) return;
+
+    if (!this.jetSource) {
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = this.getNoiseBuffer(ctx);
+        src.loop = true;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 340;
+        filter.Q.value = 0.9;
+        const gain = ctx.createGain();
+        gain.gain.value = 0.001;
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start();
+        this.jetSource = src;
+        this.jetFilter = filter;
+        this.jetGain = gain;
+      } catch {
+        return;
+      }
+    }
+
+    const t = Math.max(0.15, Math.min(1.4, throttle01));
+    const s = Math.max(0.2, Math.min(1.3, speed01));
+    const targetFreq = 210 + t * 420 + s * 180;
+    const targetVol = 0.025 + t * 0.045;
+    try {
+      this.jetFilter!.frequency.setTargetAtTime(targetFreq, ctx.currentTime, 0.08);
+      this.jetGain!.gain.setTargetAtTime(targetVol, ctx.currentTime, 0.08);
+    } catch {
+      // ignore
+    }
   }
 }
