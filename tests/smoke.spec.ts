@@ -3,39 +3,37 @@ import { expect, test } from '@playwright/test';
 declare global {
   interface Window {
     __GAME_DEBUG__?: {
-      wasmReady: boolean;
-      mode?: string;
-      rendererType: string;
-      getState: () => string;
-      getSeed?: () => number;
-      getCityName?: () => string;
-      getMoodId?: () => string;
-      getCityBlockCount?: () => number;
-      regenerateWorld?: (seed?: number) => void;
+      ready: boolean;
+      isSoftwareGl: boolean;
+      getPhase: () => string;
       getTotalFrames: () => number;
       getShotsFired: () => number;
-      getCameraMode?: () => string;
-      getDestructionPct?: () => number;
-      getAircraftPos?: () => {
+      getActiveChunks: () => number;
+      getWorldOriginOffset: () => { x: number; y: number; z: number };
+      getAircraft: () => {
         x: number;
         y: number;
         z: number;
-        yaw: number;
-        pitch: number;
-        roll: number;
         speed: number;
-        crashed: boolean;
-        inCloud: boolean;
+        pitchDeg: number;
+        rollDeg: number;
+        headingDeg: number;
+        bombsRemaining: number;
+        score: number;
+        targetsDestroyed: number;
       };
+      setQuality: (q: 'low' | 'medium' | 'high') => void;
+      dropBomb: () => void;
     };
   }
 }
 
-test('3D procedural city world init, flight, bombing, camera switch, and New World regeneration', async ({
+test('Zero external requests, WebGL2 startup, flight maneuver, bomb drop, and pause flow', async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
+  const externalRequests: string[] = [];
 
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text());
@@ -43,65 +41,71 @@ test('3D procedural city world init, flight, bombing, camera switch, and New Wor
   page.on('pageerror', (err) => {
     pageErrors.push(err.message);
   });
+  page.on('request', (req) => {
+    const url = req.url();
+    if (!url.startsWith('http://127.0.0.1:') && !url.startsWith('http://localhost:') && !url.startsWith('data:') && !url.startsWith('blob:')) {
+      externalRequests.push(url);
+    }
+  });
 
   await page.goto('/');
 
-  await page.waitForFunction(() => window.__GAME_DEBUG__?.wasmReady === true, null, {
+  await page.waitForFunction(() => window.__GAME_DEBUG__?.ready === true, null, {
     timeout: 15_000,
   });
 
-  const info = await page.evaluate(() => ({
-    mode: window.__GAME_DEBUG__?.mode,
-    seed: window.__GAME_DEBUG__?.getSeed?.(),
-    blocks: window.__GAME_DEBUG__?.getCityBlockCount?.() ?? 0,
-  }));
-  expect(info.mode).toBe('3D');
-  expect(info.blocks).toBeGreaterThanOrEqual(40);
+  // Verify zero external network requests
+  expect(externalRequests).toEqual([]);
 
-  const canvas = page.locator('#canvas-host canvas');
+  const canvas = page.locator('[data-testid="sim-canvas-host"] canvas');
   await expect(canvas).toBeVisible();
+  await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
 
-  await page.getByRole('button', { name: 'Start 3D Flight' }).click();
+  // Launch Sortie button
+  await page.locator('[data-start="true"]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
+
+  // Wait for initial streamed chunks
   await expect
-    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getState()))
-    .toBe('PLAYING');
-
-  const pos0 = await page.evaluate(() => window.__GAME_DEBUG__?.getAircraftPos?.());
-  expect(pos0).toBeDefined();
-  expect(pos0!.crashed).toBe(false);
-
-  // Verify idle aircraft advances forward along -Z safely (poll for software WebGL pacing)
-  await expect
-    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getAircraftPos?.()?.z ?? 999), {
-      timeout: 12_000,
+    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getActiveChunks() ?? 0), {
+      timeout: 15_000,
     })
-    .toBeLessThan(pos0!.z - 10);
+    .toBeGreaterThanOrEqual(9);
 
-  // Fire heavy bomb & cycle camera view
+  const initialPos = await page.evaluate(() => window.__GAME_DEBUG__?.getAircraft());
+  expect(initialPos).toBeDefined();
+
+  // Hold Afterburner + Pitch Up briefly and verify motion & bomb release
+  await page.keyboard.down('ShiftLeft');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('ShiftLeft');
+
   await page.keyboard.press('Space');
   await expect
     .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getShotsFired() ?? 0))
     .toBeGreaterThanOrEqual(1);
 
-  await page.keyboard.press('c');
   await expect
-    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getCameraMode?.()))
-    .toBe('wing');
+    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getAircraft()?.z ?? 999), {
+      timeout: 15_000,
+    })
+    .toBeLessThan(initialPos!.z);
 
-  // Verify New World button regenerates a brand-new unique seed & city while flying
-  await page.locator('#btn-new-world').click();
-  await expect
-    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getSeed?.()))
-    .not.toBe(info.seed);
+  // Pause & Resume via Escape
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).toHaveAttribute('data-state', 'paused');
+  await page.getByRole('button', { name: 'Resume Sortie' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
+  expect(externalRequests).toEqual([]);
 });
 
-test.describe('Mobile 3D touchscreen ergonomics', () => {
+test.describe('Mobile responsive HUD & touch controls', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('Mobile portrait HUD fit, zero overflow, >=44px flight buttons, and tap Fire', async ({
+  test('Mobile portrait HUD fit, zero overflow, >=44px touch buttons, and bomb drop', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -114,36 +118,26 @@ test.describe('Mobile 3D touchscreen ergonomics', () => {
       pageErrors.push(err.message);
     });
 
-    await page.goto('/');
-    await page.waitForFunction(() => window.__GAME_DEBUG__?.wasmReady === true, null, {
+    await page.goto('/?autostart=1');
+    await page.waitForFunction(() => window.__GAME_DEBUG__?.ready === true, null, {
       timeout: 15_000,
     });
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
 
-    await page.getByRole('button', { name: 'Start 3D Flight' }).tap();
-    await expect
-      .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getState()))
-      .toBe('PLAYING');
-
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
     expect(overflow).toBe(false);
 
-    for (const sel of ['#btn-new-world', '#btn-turn-left', '#btn-pitch-up', '#btn-pitch-down', '#btn-turn-right', '#btn-boost', '#btn-fire-touch']) {
-      const btn = page.locator(sel);
+    for (const label of ['Pitch Up', 'Pitch Down', 'Roll Left', 'Roll Right', 'Airbrake', 'Afterburner', 'Drop Bomb']) {
+      const btn = page.getByRole('button', { name: label });
       await expect(btn).toBeVisible();
-      const b = await btn.boundingBox();
-      expect(b).not.toBeNull();
-      expect(b!.height).toBeGreaterThanOrEqual(44);
+      const box = await btn.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
     }
 
-    // Quick touch tap on sky does not misfire
-    const canvas = page.locator('#canvas-host canvas');
-    const box = await canvas.boundingBox();
-    await page.touchscreen.tap(box!.x + box!.width * 0.5, box!.y + box!.height * 0.4);
-    await page.waitForTimeout(150);
-    expect(await page.evaluate(() => window.__GAME_DEBUG__?.getShotsFired() ?? 0)).toBe(0);
-
-    // Tap Fire button to drop bomb
-    await page.locator('#btn-fire-touch').tap();
+    await page.getByRole('button', { name: 'Drop Bomb' }).tap();
     await expect
       .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getShotsFired() ?? 0))
       .toBeGreaterThanOrEqual(1);
