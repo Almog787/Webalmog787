@@ -1,50 +1,43 @@
-import { useEffect, useRef, useState } from 'react';
-import { HudOverlay } from './components/HudOverlay';
+import React, { useEffect, useRef, useState } from 'react';
+import { AftershockEngine } from './engine/AftershockEngine';
+import type { HudSnapshot, MapId, QualityPreset, ToolId } from './engine/types';
 import { StartOverlay } from './components/StartOverlay';
-import { FlightSimEngine } from './engine/FlightSimEngine';
-import type { HudSnapshot } from './engine/types';
-import { DEFAULT_WORLD_SEED } from './engine/world/terrainMath';
+import { HudOverlay } from './components/HudOverlay';
+import { MAP_CATALOG } from './engine/world/cityMaps';
 
 const INITIAL_HUD: HudSnapshot = {
   phase: 'title',
-  airspeedKt: 256,
-  altitudeM: 195,
-  aglM: 195,
-  headingDeg: 0,
-  pitchDeg: 0,
-  rollDeg: 0,
-  throttle: 0.58,
-  afterburner: false,
-  airbrake: false,
-  autoLevel: true,
-  bombsRemaining: 16,
-  maxBombs: 16,
-  score: 0,
-  targetsDestroyed: 0,
-  fps: 60,
+  mapId: 'downtown',
+  tool: 'rocket',
   quality: 'high',
+  damagePct: 0,
+  displacedBlocks: 0,
+  totalBlocks: 0,
+  activeAwakeBlocks: 0,
+  c4Placed: 0,
+  grappleActive: false,
+  grappleReeling: false,
+  rangeM: null,
+  aimMaterial: null,
+  flyMode: false,
+  pointerLocked: false,
   muted: false,
-  stallWarning: false,
-  groundWarning: false,
-  inCloud: false,
-  ccipValid: false,
-  ccipX: 0.5,
-  ccipY: 0.5,
-  ccipDistM: 0,
-  seed: DEFAULT_WORLD_SEED,
+  fps: 60,
+  shotsFired: 0,
 };
 
-export function App() {
+export function App(): React.ReactElement {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
-  const engineRef = useRef<FlightSimEngine | null>(null);
+  const engineRef = useRef<AftershockEngine | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
+  const touchLookRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const host = canvasMountRef.current;
     if (!host) return;
 
-    const engine = new FlightSimEngine(host, (snapshot) => {
-      setHud(snapshot);
+    const engine = new AftershockEngine(host, (snap) => {
+      setHud(snap);
     });
     engineRef.current = engine;
 
@@ -54,86 +47,130 @@ export function App() {
     };
   }, []);
 
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (hud.phase !== 'playing') return;
+    if (e.touches.length === 1) {
+      touchLookRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (hud.phase !== 'playing' || !touchLookRef.current || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - touchLookRef.current.x;
+    const dy = t.clientY - touchLookRef.current.y;
+    touchLookRef.current = { x: t.clientX, y: t.clientY };
+    engineRef.current?.setTouchLookDelta(dx, dy);
+  };
+
+  const handleTouchEnd = () => {
+    touchLookRef.current = null;
+  };
+
   return (
-    <main className="relative h-full w-full overflow-hidden bg-[#08101c]">
-      {/* Isolated WebGL canvas host mounted once via useRef */}
+    <div className="relative w-full h-full overflow-hidden bg-[#08101c]">
+      {/* Isolated WebGL2 Canvas Mount */}
       <div
         ref={canvasMountRef}
         data-testid="sim-canvas-host"
-        className="fixed inset-0 z-0 touch-none"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="absolute inset-0 w-full h-full"
       />
 
       {hud.phase === 'title' && (
         <StartOverlay
+          mapId={hud.mapId}
           quality={hud.quality}
-          seed={hud.seed}
+          onSelectMap={(m: MapId) => {
+            void engineRef.current?.loadMap(m);
+          }}
+          onSelectQuality={(q: QualityPreset) => engineRef.current?.setQuality(q)}
           onStart={() => engineRef.current?.startGame()}
-          onSelectQuality={(q) => engineRef.current?.setQuality(q)}
-          onNewWorld={() => engineRef.current?.regenerateWorld()}
         />
       )}
 
       {hud.phase === 'playing' && (
         <HudOverlay
           hud={hud}
-          onSelectQuality={(q) => engineRef.current?.setQuality(q)}
+          onSelectTool={(t: ToolId) => engineRef.current?.setTool(t)}
+          onSelectMap={(m: MapId) => {
+            void engineRef.current?.loadMap(m);
+          }}
+          onPrimaryFire={() => engineRef.current?.triggerPrimaryAction()}
+          onSecondaryFire={() => engineRef.current?.triggerSecondaryAction()}
+          onSecondaryRelease={() => engineRef.current?.releaseSecondaryAction()}
+          onRebuild={() => {
+            void engineRef.current?.rebuildCity();
+          }}
+          onToggleFly={() => engineRef.current?.toggleFlyMode()}
           onToggleMute={() => engineRef.current?.toggleMute()}
-          onToggleAutoLevel={() => engineRef.current?.toggleAutoLevel()}
-          onRespawn={() => engineRef.current?.respawn()}
-          onNewWorld={() => engineRef.current?.regenerateWorld()}
           onPause={() => engineRef.current?.pauseGame()}
-          onDropBomb={() => engineRef.current?.triggerBombDrop()}
-          onTouchControl={(key, active) => engineRef.current?.setTouchControl(key, active)}
+          onTouchMove={(x, z) => engineRef.current?.setTouchMove(x, z)}
         />
       )}
 
       {hud.phase === 'paused' && (
-        <section
-          aria-label="Flight Paused"
-          className="fixed inset-0 z-30 flex items-center justify-center bg-[#070b14]/75 p-4"
-        >
-          <div className="w-full max-w-sm rounded-2xl border border-slate-700/80 bg-[#0b1322] p-6 shadow-2xl">
-            <h2 className="font-display text-2xl font-bold text-white">Flight Paused</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Sortie suspended. Score {hud.score} · Targets Hit {hud.targetsDestroyed}
-            </p>
-            <div className="mt-5 flex flex-col gap-2.5">
+        <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55">
+          <div
+            className="w-full max-w-sm rounded border border-slate-700 p-6 text-slate-100 shadow-2xl"
+            style={{ backgroundColor: 'rgba(11, 17, 29, 0.96)' }}
+          >
+            <div className="text-xs font-mono-tabular uppercase tracking-widest text-amber-400">
+              Simulation Paused
+            </div>
+            <h2 className="text-2xl font-black mt-1">{MAP_CATALOG[hud.mapId].name}</h2>
+
+            <div className="grid grid-cols-2 gap-2.5 my-4">
+              <div className="p-3 rounded bg-slate-900 border border-slate-800">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                  Destruction
+                </div>
+                <div className="text-xl font-black font-mono-tabular text-amber-400 mt-0.5">
+                  {hud.damagePct}%
+                </div>
+              </div>
+              <div className="p-3 rounded bg-slate-900 border border-slate-800">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                  Displaced Blocks
+                </div>
+                <div className="text-xl font-black font-mono-tabular text-white mt-0.5">
+                  {hud.displacedBlocks}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
               <button
                 type="button"
                 onClick={() => engineRef.current?.resumeGame()}
-                className="h-11 rounded-xl bg-amber-500 px-4 text-sm font-bold text-slate-950 hover:bg-amber-400"
+                className="w-full py-2.5 rounded font-bold text-sm uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer"
               >
-                Resume Sortie
+                Resume Demolition
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  engineRef.current?.respawn();
-                  engineRef.current?.resumeGame();
+                  void engineRef.current?.rebuildCity();
                 }}
-                className="h-11 rounded-xl border border-slate-700 bg-slate-800 px-4 text-sm font-semibold text-slate-100 hover:bg-slate-700"
+                className="w-full py-2.5 rounded font-bold text-sm bg-slate-800 hover:bg-slate-700 text-slate-100 cursor-pointer"
               >
-                Respawn Aircraft
-              </button>
-              <button
-                type="button"
-                onClick={() => engineRef.current?.regenerateWorld()}
-                className="h-11 rounded-xl border border-slate-700 bg-slate-800 px-4 text-sm font-semibold text-slate-200 hover:bg-slate-700"
-              >
-                New World Seed
+                Rebuild City
               </button>
               <button
                 type="button"
                 onClick={() => engineRef.current?.returnToTitle()}
-                className="h-11 rounded-xl border border-slate-700/80 bg-slate-900 px-4 text-sm font-medium text-slate-300 hover:bg-slate-800"
+                className="w-full py-2 rounded font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
               >
-                Return to Title
+                Back to District Select
               </button>
             </div>
           </div>
-        </section>
+        </div>
       )}
-    </main>
+    </div>
   );
 }
+
 export default App;

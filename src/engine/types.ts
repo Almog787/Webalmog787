@@ -1,104 +1,86 @@
-export type QualityPreset = 'low' | 'medium' | 'high';
-
 export type GamePhase = 'title' | 'playing' | 'paused';
 
-export interface QualityConfig {
-  id: QualityPreset;
-  label: string;
-  chunkRadius: number;
-  shadowMapSize: number;
-  shadows: boolean;
-  cloudSteps: number;
-  cloudResolutionScale: number;
-  postFX: boolean;
-  dprCap: number;
+export type QualityPreset = 'low' | 'medium' | 'high';
+
+export type MapId = 'downtown' | 'twintowers' | 'industrial';
+
+export type ToolId = 'rocket' | 'c4' | 'grapple' | 'airstrike';
+
+export type BlockMaterialKind = 'concrete' | 'pillar' | 'glass' | 'steel' | 'explosive';
+
+export interface CityBlockSpec {
+  id: number;
+  material: BlockMaterialKind;
+  position: [number, number, number];
+  halfExtents: [number, number, number];
+  density: number;
+  friction: number;
+  restitution: number;
+  tintHex: number;
+  buildingIndex: number;
+  floorIndex: number;
 }
 
-export const QUALITY_CONFIGS: Record<QualityPreset, QualityConfig> = {
-  low: {
-    id: 'low',
-    label: 'Low',
-    chunkRadius: 2, // 5x5 chunks
-    shadowMapSize: 512,
-    shadows: false,
-    cloudSteps: 0,
-    cloudResolutionScale: 0,
-    postFX: false,
-    dprCap: 1.0,
-  },
-  medium: {
-    id: 'medium',
-    label: 'Med',
-    chunkRadius: 3, // 7x7 chunks
-    shadowMapSize: 1024,
-    shadows: true,
-    cloudSteps: 24,
-    cloudResolutionScale: 0.25,
-    postFX: true,
-    dprCap: 1.5,
-  },
-  high: {
-    id: 'high',
-    label: 'High',
-    chunkRadius: 3, // 7x7 chunks
-    shadowMapSize: 2048,
-    shadows: true,
-    cloudSteps: 36,
-    cloudResolutionScale: 0.5,
-    postFX: true,
-    dprCap: 2.0,
-  },
-};
+export interface CityMapBlueprint {
+  id: MapId;
+  name: string;
+  subtitle: string;
+  spawnPosition: [number, number, number];
+  spawnYawRad: number;
+  orbitCenter: [number, number, number];
+  orbitRadius: number;
+  orbitHeight: number;
+  blocks: CityBlockSpec[];
+}
 
 export interface HudSnapshot {
   phase: GamePhase;
-  airspeedKt: number;
-  altitudeM: number;
-  aglM: number;
-  headingDeg: number;
-  pitchDeg: number;
-  rollDeg: number;
-  throttle: number;
-  afterburner: boolean;
-  airbrake: boolean;
-  autoLevel: boolean;
-  bombsRemaining: number;
-  maxBombs: number;
-  score: number;
-  targetsDestroyed: number;
-  fps: number;
+  mapId: MapId;
+  tool: ToolId;
   quality: QualityPreset;
+  damagePct: number;
+  displacedBlocks: number;
+  totalBlocks: number;
+  activeAwakeBlocks: number;
+  c4Placed: number;
+  grappleActive: boolean;
+  grappleReeling: boolean;
+  rangeM: number | null;
+  aimMaterial: BlockMaterialKind | null;
+  flyMode: boolean;
+  pointerLocked: boolean;
   muted: boolean;
-  stallWarning: boolean;
-  groundWarning: boolean;
-  inCloud: boolean;
-  ccipValid: boolean;
-  ccipX: number;
-  ccipY: number;
-  ccipDistM: number;
-  seed: number;
+  fps: number;
+  shotsFired: number;
 }
 
-export interface TargetSpec {
-  localId: number;
-  worldX: number;
-  worldY: number;
-  worldZ: number;
-  width: number;
-  height: number;
-  depth: number;
-  kind: 'tower' | 'block' | 'hangar' | 'depot';
-  yaw: number;
-  tint: number;
+export interface AftershockDebugApi {
+  ready: boolean;
+  isSoftwareGl: boolean;
+  getPhase: () => GamePhase;
+  getMapId: () => MapId;
+  getTool: () => ToolId;
+  getTotalFrames: () => number;
+  getShotsFired: () => number;
+  getSnapshot: () => HudSnapshot;
+  getPlayer: () => {
+    x: number;
+    y: number;
+    z: number;
+    yawDeg: number;
+    pitchDeg: number;
+    flyMode: boolean;
+  };
+  setQuality: (q: QualityPreset) => void;
+  setTool: (t: ToolId) => void;
+  setMap: (m: MapId) => Promise<void>;
+  firePrimary: () => void;
+  fireSecondary: () => void;
+  rebuild: () => Promise<void>;
 }
 
-export interface ChunkGeometryPayload {
-  key: string;
-  chunkX: number;
-  chunkZ: number;
-  segments: number;
-  positions: Float32Array;
-  normals: Float32Array;
-  indices: Uint32Array;
-  targets: TargetSpec[];
+declare global {
+  interface Window {
+    __GAME_DEBUG__?: AftershockDebugApi;
+  }
 }

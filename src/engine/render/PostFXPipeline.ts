@@ -3,7 +3,6 @@ import {
   BlendFunction,
   BloomEffect,
   Effect,
-  EffectAttribute,
   EffectComposer,
   EffectPass,
   RenderPass,
@@ -12,70 +11,45 @@ import {
   VignetteEffect,
 } from 'postprocessing';
 
-class CloudCompositeAndSpeedEffect extends Effect {
+class AftershockGradeEffect extends Effect {
   constructor() {
     super(
-      'CloudCompositeAndSpeedEffect',
+      'AftershockGradeEffect',
       /* glsl */ `
-      uniform sampler2D uCloudMap;
-      uniform float uCloudEnabled;
-      uniform float uSpeedFactor;
       uniform float uExposureFlash;
-      uniform float uCameraNear;
-      uniform float uCameraFar;
+      uniform float uTrauma;
 
-      float linearizeViewDepth(float fragCoordZ) {
-        float z = fragCoordZ * 2.0 - 1.0;
-        return (2.0 * uCameraNear * uCameraFar) / max(uCameraFar + uCameraNear - z * (uCameraFar - uCameraNear), 0.0001);
-      }
-
-      void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
         vec3 col = inputColor.rgb;
 
-        // Subtle radial motion speed blur near screen edges at high speed / afterburner
-        if (uSpeedFactor > 0.02) {
+        // Subtle radial shockwave chromatic/motion kick during massive blasts
+        if (uTrauma > 0.05) {
           vec2 dir = uv - vec2(0.5);
-          float distFromCenter = length(dir);
-          float edgeWeight = smoothstep(0.18, 0.72, distFromCenter) * uSpeedFactor * 0.018;
-          vec3 blurAccum = col;
-          blurAccum += texture2D(inputBuffer, uv - dir * edgeWeight).rgb;
-          blurAccum += texture2D(inputBuffer, uv - dir * edgeWeight * 2.0).rgb;
-          col = mix(col, blurAccum / 3.0, smoothstep(0.2, 0.65, distFromCenter) * 0.72);
+          float dist = length(dir);
+          float offset = dist * uTrauma * 0.0085;
+          vec3 blurCol = (
+            col +
+            texture2D(inputBuffer, uv - dir * offset).rgb +
+            texture2D(inputBuffer, uv + dir * offset).rgb
+          ) / 3.0;
+          col = mix(col, blurCol, smoothstep(0.15, 0.7, dist) * 0.65);
         }
 
-        // Composite half/quarter-res HDR volumetric clouds before bloom + ACES tone mapping,
-        // fading smoothly when terrain/aircraft geometry sits in front of cloud slab.
-        if (uCloudEnabled > 0.5) {
-          vec4 cloud = texture2D(uCloudMap, uv);
-          float viewDist = linearizeViewDepth(depth);
-          float sceneDepthFade = smoothstep(260.0, 1400.0, viewDist);
-          // Sky background has depth ~ 1.0 -> full clouds
-          float isSky = step(0.9999, depth);
-          float vis = max(sceneDepthFade, isSky);
-          cloud *= vis;
-          col = col * (1.0 - cloud.a) + cloud.rgb;
-        }
-
-        // Warm-golden / cool-teal cinematic split-tone grading + crisp micro-contrast + impact flash
+        // Warm golden-sun highlights & cool slate shadows split-tone grade
         float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        vec3 shadowTint = vec3(0.92, 0.98, 1.08);
-        vec3 highlightTint = vec3(1.06, 1.01, 0.94);
+        vec3 shadowTint = vec3(0.94, 0.98, 1.06);
+        vec3 highlightTint = vec3(1.05, 1.01, 0.95);
         col *= mix(shadowTint, highlightTint, smoothstep(0.08, 0.85, luma));
-        col *= (1.0 + uExposureFlash * 0.75);
+        col *= (1.0 + uExposureFlash * 0.7);
 
         outputColor = vec4(col, inputColor.a);
       }
       `,
       {
-        attributes: EffectAttribute.DEPTH,
         blendFunction: BlendFunction.SRC,
         uniforms: new Map<string, THREE.Uniform<unknown>>([
-          ['uCloudMap', new THREE.Uniform(null)],
-          ['uCloudEnabled', new THREE.Uniform(0)],
-          ['uSpeedFactor', new THREE.Uniform(0)],
           ['uExposureFlash', new THREE.Uniform(0)],
-          ['uCameraNear', new THREE.Uniform(1.0)],
-          ['uCameraFar', new THREE.Uniform(12000.0)],
+          ['uTrauma', new THREE.Uniform(0)],
         ]),
       },
     );
@@ -85,7 +59,7 @@ class CloudCompositeAndSpeedEffect extends Effect {
 export class PostFXPipeline {
   private readonly composer: EffectComposer;
   private readonly renderPass: RenderPass;
-  private readonly cloudSpeedEffect: CloudCompositeAndSpeedEffect;
+  private readonly gradeEffect: AftershockGradeEffect;
   private readonly bloomEffect: BloomEffect;
   private readonly toneMappingEffect: ToneMappingEffect;
   private readonly vignetteEffect: VignetteEffect;
@@ -99,7 +73,6 @@ export class PostFXPipeline {
     camera: THREE.PerspectiveCamera,
     isSoftwareGl: boolean,
   ) {
-    // WebGL2 strict pipeline: NoToneMapping on renderer + HalfFloat composer + ACES_FILMIC Effect
     THREE.ColorManagement.enabled = true;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
@@ -111,15 +84,13 @@ export class PostFXPipeline {
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
 
-    this.cloudSpeedEffect = new CloudCompositeAndSpeedEffect();
-    this.cloudSpeedEffect.uniforms.get('uCameraNear')!.value = camera.near;
-    this.cloudSpeedEffect.uniforms.get('uCameraFar')!.value = camera.far;
+    this.gradeEffect = new AftershockGradeEffect();
 
     this.bloomEffect = new BloomEffect({
       mipmapBlur: true,
       luminanceThreshold: 1.05,
-      intensity: 0.72,
-      radius: 0.62,
+      intensity: 0.78,
+      radius: 0.65,
     });
 
     this.toneMappingEffect = new ToneMappingEffect({
@@ -128,20 +99,19 @@ export class PostFXPipeline {
 
     this.vignetteEffect = new VignetteEffect({
       eskil: false,
-      offset: 0.24,
-      darkness: 0.44,
+      offset: 0.25,
+      darkness: 0.38,
     });
 
     this.effectPass = new EffectPass(
       camera,
-      this.cloudSpeedEffect,
+      this.gradeEffect,
       this.bloomEffect,
       this.toneMappingEffect,
       this.vignetteEffect,
     );
     this.composer.addPass(this.effectPass);
 
-    // On software WebGL (headless SwiftShader), bypass multi-pass composer & use direct renderer ACES fallback
     if (isSoftwareGl) {
       this.setEnabled(false, renderer);
     }
@@ -153,7 +123,7 @@ export class PostFXPipeline {
       renderer.toneMapping = THREE.NoToneMapping;
     } else {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.06;
     }
   }
 
@@ -165,20 +135,17 @@ export class PostFXPipeline {
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
-    cloudTexture: THREE.Texture | null,
-    speedFactor: number,
     exposureFlash: number,
+    trauma: number,
   ): void {
     if (!this.enabled) {
       renderer.render(scene, camera);
       return;
     }
 
-    const uniforms = this.cloudSpeedEffect.uniforms;
-    uniforms.get('uCloudMap')!.value = cloudTexture;
-    uniforms.get('uCloudEnabled')!.value = cloudTexture ? 1.0 : 0.0;
-    uniforms.get('uSpeedFactor')!.value = speedFactor;
+    const uniforms = this.gradeEffect.uniforms;
     uniforms.get('uExposureFlash')!.value = exposureFlash;
+    uniforms.get('uTrauma')!.value = trauma;
 
     this.composer.render();
   }

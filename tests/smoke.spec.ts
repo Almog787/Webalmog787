@@ -1,34 +1,7 @@
 import { expect, test } from '@playwright/test';
+import type {} from '../src/engine/types';
 
-declare global {
-  interface Window {
-    __GAME_DEBUG__?: {
-      ready: boolean;
-      isSoftwareGl: boolean;
-      getPhase: () => string;
-      getTotalFrames: () => number;
-      getShotsFired: () => number;
-      getActiveChunks: () => number;
-      getWorldOriginOffset: () => { x: number; y: number; z: number };
-      getAircraft: () => {
-        x: number;
-        y: number;
-        z: number;
-        speed: number;
-        pitchDeg: number;
-        rollDeg: number;
-        headingDeg: number;
-        bombsRemaining: number;
-        score: number;
-        targetsDestroyed: number;
-      };
-      setQuality: (q: 'low' | 'medium' | 'high') => void;
-      dropBomb: () => void;
-    };
-  }
-}
-
-test('Zero external requests, WebGL2 startup, flight maneuver, bomb drop, and pause flow', async ({
+test('Zero external requests, WebGL2 & Rapier3D startup, rocket blast destruction, C4/Grapple tools, Rebuild, and Pause', async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -43,7 +16,12 @@ test('Zero external requests, WebGL2 startup, flight maneuver, bomb drop, and pa
   });
   page.on('request', (req) => {
     const url = req.url();
-    if (!url.startsWith('http://127.0.0.1:') && !url.startsWith('http://localhost:') && !url.startsWith('data:') && !url.startsWith('blob:')) {
+    if (
+      !url.startsWith('http://127.0.0.1:') &&
+      !url.startsWith('http://localhost:') &&
+      !url.startsWith('data:') &&
+      !url.startsWith('blob:')
+    ) {
       externalRequests.push(url);
     }
   });
@@ -54,47 +32,58 @@ test('Zero external requests, WebGL2 startup, flight maneuver, bomb drop, and pa
     timeout: 15_000,
   });
 
-  // Verify zero external network requests
   expect(externalRequests).toEqual([]);
 
   const canvas = page.locator('[data-testid="sim-canvas-host"] canvas');
   await expect(canvas).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
 
-  // Launch Sortie button
+  // Switch map on title screen then start
+  await page.getByRole('button', { name: /Downtown Core/i }).click();
   await page.locator('[data-start="true"]').click();
   await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
 
-  // Wait for initial streamed chunks
-  await expect
-    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getActiveChunks() ?? 0), {
-      timeout: 15_000,
-    })
-    .toBeGreaterThanOrEqual(9);
-
-  const initialPos = await page.evaluate(() => window.__GAME_DEBUG__?.getAircraft());
-  expect(initialPos).toBeDefined();
-
-  // Hold Afterburner + Pitch Up briefly and verify motion & bomb release
-  await page.keyboard.down('ShiftLeft');
-  await page.waitForTimeout(350);
-  await page.keyboard.up('ShiftLeft');
-
-  await page.keyboard.press('Space');
+  // Fire rocket straight at central skyscraper and verify displaced blocks rise
+  await page.evaluate(() => window.__GAME_DEBUG__?.firePrimary());
   await expect
     .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getShotsFired() ?? 0))
     .toBeGreaterThanOrEqual(1);
 
   await expect
-    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getAircraft()?.z ?? 999), {
+    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getSnapshot()?.displacedBlocks ?? 0), {
       timeout: 15_000,
     })
-    .toBeLessThan(initialPos!.z);
+    .toBeGreaterThan(0);
+
+  // Switch to C4, plant charge, detonate via F
+  await page.keyboard.press('Digit2');
+  await expect.poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getTool())).toBe('c4');
+  await page.evaluate(() => window.__GAME_DEBUG__?.firePrimary());
+  await expect
+    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getSnapshot()?.c4Placed ?? 0))
+    .toBeGreaterThanOrEqual(1);
+  await page.keyboard.press('KeyF');
+  await expect
+    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getSnapshot()?.c4Placed ?? 99))
+    .toBe(0);
+
+  // Switch to Grapple and attach tether
+  await page.keyboard.press('Digit3');
+  await page.evaluate(() => window.__GAME_DEBUG__?.firePrimary());
+  await expect
+    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getSnapshot()?.grappleActive ?? false))
+    .toBe(true);
+
+  // Rebuild City [R] resets destruction back to 0%
+  await page.getByRole('button', { name: 'Rebuild City' }).click();
+  await expect
+    .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getSnapshot()?.displacedBlocks ?? 999))
+    .toBe(0);
 
   // Pause & Resume via Escape
   await page.keyboard.press('Escape');
   await expect(page.locator('body')).toHaveAttribute('data-state', 'paused');
-  await page.getByRole('button', { name: 'Resume Sortie' }).click();
+  await page.getByRole('button', { name: 'Resume Demolition' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
 
   expect(consoleErrors).toEqual([]);
@@ -105,7 +94,7 @@ test('Zero external requests, WebGL2 startup, flight maneuver, bomb drop, and pa
 test.describe('Mobile responsive HUD & touch controls', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('Mobile portrait HUD fit, zero overflow, >=44px touch buttons, and bomb drop', async ({
+  test('Mobile portrait HUD fit, zero overflow, >=44px touch buttons, and tool firing', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -129,7 +118,7 @@ test.describe('Mobile responsive HUD & touch controls', () => {
     );
     expect(overflow).toBe(false);
 
-    for (const label of ['Pitch Up', 'Pitch Down', 'Roll Left', 'Roll Right', 'Airbrake', 'Afterburner', 'Drop Bomb']) {
+    for (const label of ['Move Forward', 'Move Back', 'Move Left', 'Move Right', 'Fire Tool']) {
       const btn = page.getByRole('button', { name: label });
       await expect(btn).toBeVisible();
       const box = await btn.boundingBox();
@@ -137,7 +126,7 @@ test.describe('Mobile responsive HUD & touch controls', () => {
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
 
-    await page.getByRole('button', { name: 'Drop Bomb' }).tap();
+    await page.getByRole('button', { name: 'Fire Tool' }).tap();
     await expect
       .poll(async () => page.evaluate(() => window.__GAME_DEBUG__?.getShotsFired() ?? 0))
       .toBeGreaterThanOrEqual(1);
